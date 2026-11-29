@@ -82,7 +82,11 @@ public class ScreenshotTest {
             call(scenario,"openRun",File.class,runs[runs.length-1]);waitForText(scenario,"runs, oldest first");
             for(String section:new String[]{"EFFICIENCY","PACE & TERRAIN","TIME IN ZONE","STRIDE","HEART-RATE VARIABILITY","HEART-RATE RECOVERY","BEST EFFORTS IN THIS RUN","SAME ROUTE"})
                 assertTrue("Missing section "+section,hasText(scenario,section));
-            capture(scenario,"3-detail",9);
+            scenario.onActivity(a->{try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("openSections");f.setAccessible(true);@SuppressWarnings("unchecked") Set<String> open=(Set<String>)f.get(a);
+                open.addAll(Arrays.asList("HEART RATE","EFFICIENCY","PACE & TERRAIN","TIME IN ZONE","STRIDE","HEART-RATE VARIABILITY","HEART-RATE RECOVERY"));}catch(Exception e){throw new RuntimeException(e);}});
+            call(scenario,"openRun",File.class,runs[runs.length-1]);waitForText(scenario,"runs, oldest first");
+            assertTrue("Missing chart insights",hasText(scenario,"WHAT THIS MEANS"));
+            capture(scenario,"3-detail",16);
             call(scenario,"shareRun",null,null);SystemClock.sleep(1500);settle();
             Bitmap dialog=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();save("5-share-dialog",dialog);
             pressBack();

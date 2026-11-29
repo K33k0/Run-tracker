@@ -36,7 +36,7 @@ public final class RunInsights {
 
     public static String pace(RunRecord run,RunAnalysis a){
         if(run.meters<500)return null;
-        String what=a.hasAltitude?"This shows your pace with hills ironed out — the shaded bit behind is the elevation. Up on the chart means faster. ":"Up on the chart means faster. ";
+        String what=a.hasAltitude&&Double.isFinite(a.elevationGain)&&a.elevationGain>=20?"This shows your pace with hills ironed out — the shaded bit behind is the elevation. Up on the chart means faster. ":"Up on the chart means faster. ";
         List<RunRecord.Split> splits=run.splits();
         if(splits.size()>=2){
             RunRecord.Split s0=splits.get(0),last=null;for(RunRecord.Split s:splits)if(s.meters>=999.5)last=s;

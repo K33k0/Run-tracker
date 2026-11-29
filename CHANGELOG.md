@@ -1,5 +1,9 @@
 # RunZone changelog
 
+## v1.4.1
+
+- Every chart in a run's details now has a short "What this means" note: what the graph shows, whether this run looked good, and one thing to try next time. That covers heart rate, efficiency, pace, time in zone, stride, heart-rate variability and recovery.
+
 ## v1.4.0
 
 - New Analytics tab: your fitness, fatigue, form and training trends now have a screen of their own, so History is just your list of runs.
