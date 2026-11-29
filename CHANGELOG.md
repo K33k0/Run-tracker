@@ -1,5 +1,13 @@
 # RunZone changelog
 
+## v1.4.0
+
+- New Analytics tab: your fitness, fatigue, form and training trends now have a screen of their own, so History is just your list of runs.
+- Run details are easier to get around: each section can be collapsed, so there's much less scrolling.
+- Auto-pause now kicks in after you've been stopped for 5 seconds.
+- Connect Strava and Runalyze straight from the app, and your runs upload to them.
+- Saved FIT exports are named after the run, for example "RunZone - 29112026T0745.fit".
+
 ## v1.3.1
 
 - "How it went" at the top of each run: a plain-English read of your pacing, hills, time in zone, heart-rate drift, effort from heart-rate variability, recovery and cadence, so the graphs are easier to make sense of.
