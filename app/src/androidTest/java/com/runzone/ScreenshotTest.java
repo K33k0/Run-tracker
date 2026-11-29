@@ -76,7 +76,8 @@ public class ScreenshotTest {
     @Test public void screens()throws Exception{
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             settle();capture(scenario,"1-run",1);
-            call(scenario,"show",String.class,"History");waitForText(scenario,"FITNESS");capture(scenario,"2-history",4);
+            call(scenario,"show",String.class,"History");waitForText(scenario,"Your runs");capture(scenario,"2-history",2);
+            call(scenario,"show",String.class,"Analytics");waitForText(scenario,"FITNESS");capture(scenario,"2b-analytics",4);
             File[] runs=new File(context.getFilesDir(),"runs").listFiles();Arrays.sort(runs);
             call(scenario,"openRun",File.class,runs[runs.length-1]);waitForText(scenario,"runs, oldest first");
             for(String section:new String[]{"EFFICIENCY","PACE & TERRAIN","TIME IN ZONE","STRIDE","HEART-RATE VARIABILITY","HEART-RATE RECOVERY","BEST EFFORTS IN THIS RUN","SAME ROUTE"})
