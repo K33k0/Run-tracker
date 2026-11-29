@@ -348,7 +348,7 @@ public class MainActivity extends Activity implements LocationListener {
         LinearLayout controls=column();controls.addView(mapControl("+",v->map.zoomBy(1)));gap(controls,2);controls.addView(mapControl("−",v->map.zoomBy(-1)));gap(controls,2);TextView fit=mapControl("Fit",v->map.fitRoute(route));fit.setTextSize(13);controls.addView(fit);FrameLayout.LayoutParams controlPosition=new FrameLayout.LayoutParams(dp(44),-2,Gravity.TOP|Gravity.RIGHT);controlPosition.setMargins(0,dp(12),dp(12),0);frame.addView(controls,controlPosition);
         TextView attribution=text("© OpenStreetMap contributors",10,0xff294333);attribution.setBackgroundColor(0xeef8fbf4);attribution.setPadding(dp(8),dp(4),dp(8),dp(4));attribution.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/copyright"))));frame.addView(attribution,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT));content.addView(frame,new LinearLayout.LayoutParams(-1,dp(300)));map.fitRoute(route);gap(content,22);
         LinearLayout heartCard=section("HEART RATE",null);
-        if(run.pulses.isEmpty())heartCard.addView(text("No heart-rate data was recorded for this run.",14,MUTED));else{heartCard.addView(bold("Your effort, beat by beat",18,TEXT));gap(heartCard,10);heartCard.addView(new HeartChart(this,run),new LinearLayout.LayoutParams(-1,dp(150)));if(run.low>0){gap(heartCard,10);heartCard.addView(text("Starting target: "+run.low+"–"+run.high+" bpm",12,MUTED));}}
+        if(run.pulses.isEmpty())heartCard.addView(text("No heart-rate data was recorded for this run.",14,MUTED));else{heartCard.addView(bold("Your effort, beat by beat",18,TEXT));gap(heartCard,10);heartCard.addView(new HeartChart(this,run),new LinearLayout.LayoutParams(-1,dp(150)));if(run.low>0){gap(heartCard,10);heartCard.addView(text("Starting target: "+run.low+"–"+run.high+" bpm",12,MUTED));}insight(heartCard,RunInsights.heartRate(analysis));}
         endSection();analysisSections(run,analysis);List<RunRecord.Split> splits=run.splits();
         if(!splits.isEmpty()){LinearLayout splitCard=section("KILOMETRE SPLITS",null);int index=1;for(RunRecord.Split split:splits){LinearLayout r=row();weighted(r,text(split.meters>=999.5?"Kilometre "+index:String.format(Locale.getDefault(),"Last %.2f km",split.meters/1000),14,TEXT));if(analysis.hasAltitude&&index-1<analysis.gapSplits.size())r.addView(text("GAP "+RunAnalysis.pace(analysis.gapSplits.get(index-1))+"   ",12,MUTED));r.addView(bold(paceLabel(Math.round(split.durationMs/split.meters))+" /km",14,LIME));splitCard.addView(r);gap(splitCard,12);index++;}endSection();}
         sameRouteSection(run);
@@ -362,6 +362,12 @@ public class MainActivity extends Activity implements LocationListener {
     private static String number(double value,String format){return Double.isFinite(value)?String.format(Locale.getDefault(),format,value):"—";}
     private static String minutes(long seconds){return seconds>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60):String.format(Locale.getDefault(),"%d:%02d",seconds/60,seconds%60);}
     private void addChart(LinearLayout card,SeriesChart chart){gap(card,14);card.addView(chart,new LinearLayout.LayoutParams(-1,dp(150)));}
+    /** Friendly "what this means" callout under a chart; skipped when there is nothing to say. */
+    private void insight(LinearLayout card,String value){
+        if(value==null)return;gap(card,14);LinearLayout box=column();box.setBackground(shape(0xff22302c,14));box.setPadding(dp(14),dp(12),dp(14),dp(12));
+        TextView label=bold("💡  WHAT THIS MEANS",10,LIME);label.setLetterSpacing(.12f);box.addView(label);gap(box,6);
+        TextView t=text(value,13,TEXT);t.setLineSpacing(dp(3),1);box.addView(t);card.addView(box);
+    }
     private void note(LinearLayout card,String value){gap(card,12);TextView t=text(value,12,MUTED);t.setLineSpacing(dp(3),1);card.addView(t);}
     private LinearLayout section(String title,String headline){
         if(!"Detail".equals(screen)){smallTitle(content,title);gap(content,12);LinearLayout c=card();if(headline!=null){c.addView(bold(headline,18,TEXT));gap(c,14);}content.addView(c);return c;}
@@ -380,7 +386,7 @@ public class MainActivity extends Activity implements LocationListener {
         if(a.hasRoute&&a.hasHeart){
             LinearLayout c=section("EFFICIENCY","How far each heartbeat carries you");LinearLayout r=row();
             stat(r,"M / BEAT",number(a.metresPerBeat,"%.2f"),"metres");stat(r,"GAP",RunAnalysis.pace(a.gapSecondsPerKm),"min / km");stat(r,"DECOUPLING",number(a.decouplingPercent,"%+.1f%%"),"Pa:HR");c.addView(r);
-            addChart(c,new SeriesChart(this,time,a.efficiency60,"Rolling 60-second efficiency in metres per heartbeat").format(v->String.format(Locale.getDefault(),"%.2f",v)).labels("Rolling 60 s · m/beat",end).reference(a.metresPerBeat));
+            addChart(c,new SeriesChart(this,time,a.efficiency60,"Rolling 60-second efficiency in metres per heartbeat").format(v->String.format(Locale.getDefault(),"%.2f",v)).labels("Rolling 60 s · m/beat",end).reference(a.metresPerBeat));insight(c,RunInsights.efficiency(a));
             String drift=!Double.isFinite(a.decouplingPercent)?"Decoupling needs at least 20 minutes of running with heart rate.":
                 a.decouplingPercent<5?"Under 5% decoupling: heart rate held steady against pace. Your aerobic base handled this effort.":
                 a.decouplingPercent<10?"5–10% decoupling: some cardiac drift. Heat, hills, fuelling or an effort near your aerobic limit.":
@@ -392,7 +398,7 @@ public class MainActivity extends Activity implements LocationListener {
             stat(r,"AVG PACE",run.meters>0?paceLabel(Math.round(run.durationMs/run.meters)):"—","actual");stat(r,"GAP",RunAnalysis.pace(a.gapSecondsPerKm),"flat effort");
             stat(r,"CLIMB",a.hasAltitude?number(a.elevationGain,"+%.0f"):"—",a.hasAltitude?number(a.elevationLoss,"−%.0f m down"):"no altitude");c.addView(r);
             SeriesChart chart=new SeriesChart(this,time,a.gapPace,"Grade-adjusted pace over the run").inverted().format(RunAnalysis::pace).labels(a.hasAltitude?"GAP · elevation shaded":"Pace, 30 s average",end);
-            if(a.hasAltitude)chart.shade(a.altitude);addChart(c,chart);
+            if(a.hasAltitude)chart.shade(a.altitude);addChart(c,chart);insight(c,RunInsights.pace(run,a));
             note(c,"Grade-adjusted pace is the flat-ground pace that would cost the same energy, using Minetti’s cost-of-running curve. Climbs make it faster than your actual pace, and gentle descents make it slower.");endSection();
         }
         if(a.hasHeart&&run.low>0&&a.secondsBelow+a.secondsIn+a.secondsAbove>0){
@@ -404,13 +410,13 @@ public class MainActivity extends Activity implements LocationListener {
                 track.addView(fill,new LinearLayout.LayoutParams(0,dp(12),Math.max(0.0001f,values[i])));track.addView(new View(this),new LinearLayout.LayoutParams(0,dp(12),Math.max(0.0001f,total-values[i])));
                 weighted(r,track);r.addView(bold(String.format(Locale.getDefault(),"  %d%%  %s",Math.round(100.0*values[i]/total),minutes(values[i])),12,MUTED));c.addView(r);gap(c,10);
             }
-            endSection();
+            insight(c,RunInsights.zones(a));endSection();
         }
         if(a.hasCadence){
             LinearLayout c=section("STRIDE","Cadence and step length");LinearLayout r=row();
             stat(r,"CADENCE",number(a.averageCadence,"%.0f"),"steps / min");stat(r,"STEP LENGTH",number(a.averageStepLength,"%.2f"),"metres (est.)");c.addView(r);
             if(Double.isFinite(a.averageStepLength))addChart(c,new SeriesChart(this,time,a.stepLength,"Estimated step length over the run").color(0xff7fb4ff).format(v->String.format(Locale.getDefault(),"%.2f m",v)).labels("Step length",end));
-            else addChart(c,new SeriesChart(this,time,a.cadence,"Cadence over the run").color(0xff7fb4ff).labels("Cadence, spm",end));
+            else addChart(c,new SeriesChart(this,time,a.cadence,"Cadence over the run").color(0xff7fb4ff).labels("Cadence, spm",end));insight(c,RunInsights.stride(a));
             note(c,"Step length is estimated from GPS speed divided by the phone’s step count, so it is only as accurate as both sensors.");endSection();
         }
         if(a.hasHeart){
@@ -421,7 +427,7 @@ public class MainActivity extends Activity implements LocationListener {
                 double[] x=new double[a.hrvWindows.size()],rm=new double[x.length],al=new double[x.length];
                 for(int i=0;i<x.length;i++){RunAnalysis.HrvWindow w=a.hrvWindows.get(i);x[i]=w.startSecond;rm[i]=w.rmssd;al[i]=w.alpha1;}
                 addChart(c,new SeriesChart(this,x,al,"DFA alpha 1 for each steady two-minute window").color(0xffd4a5ff).format(v->String.format(Locale.getDefault(),"%.2f",v)).reference(0.75).labels("DFA α1 · dashed 0.75",end));
-                addChart(c,new SeriesChart(this,x,rm,"RMSSD for each steady two-minute window").color(0xff7fb4ff).labels("RMSSD, ms",end));
+                addChart(c,new SeriesChart(this,x,rm,"RMSSD for each steady two-minute window").color(0xff7fb4ff).labels("RMSSD, ms",end));insight(c,RunInsights.hrv(a));
                 note(c,"DFA α1 above 0.75 suggests you were under your aerobic threshold. Around 0.5 is near the anaerobic threshold. RMSSD is very low while running, so compare it between similar runs, not with resting values.");
             }
             endSection();
@@ -430,7 +436,7 @@ public class MainActivity extends Activity implements LocationListener {
         if(a.recoverySeconds.length<5)recovery.addView(text("Keep your strap on after you tap Finish. RunZone records heart rate for 2 minutes afterwards, while the sensor stays connected, and shows how quickly it drops.",13,MUTED));
         else{
             LinearLayout r=row();stat(r,"AT FINISH",a.finishBpm>0?Integer.toString(a.finishBpm):"—","bpm");stat(r,"1 MIN",a.recovery60>=0?"−"+a.recovery60:"—","bpm drop");stat(r,"2 MIN",a.recovery120>=0?"−"+a.recovery120:"—","bpm drop");recovery.addView(r);
-            addChart(recovery,new SeriesChart(this,a.recoverySeconds,a.recoveryBpm,"Heart rate in the two minutes after finishing").color(0xffff8a80).xFormat(v->"+"+SeriesChart.clock(v)).format(v->String.format(Locale.getDefault(),"%.0f bpm",v)).labels("Finish","+2:00"));
+            addChart(recovery,new SeriesChart(this,a.recoverySeconds,a.recoveryBpm,"Heart rate in the two minutes after finishing").color(0xffff8a80).xFormat(v->"+"+SeriesChart.clock(v)).format(v->String.format(Locale.getDefault(),"%.0f bpm",v)).labels("Finish","+2:00"));insight(recovery,RunInsights.recovery(a));
             note(recovery,a.recovery60<0?"Not enough readings around the one-minute mark.":a.recovery60>=20?"A drop of 20+ bpm in the first minute is a strong recovery.":a.recovery60>=12?"A 12–20 bpm drop in the first minute is typical.":"Under 12 bpm in the first minute is slow. Fatigue, heat and illness all slow recovery, so compare after similar runs.");
         }
         endSection();
