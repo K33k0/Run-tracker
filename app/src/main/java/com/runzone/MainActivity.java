@@ -72,10 +72,10 @@ public class MainActivity extends Activity implements LocationListener {
         setContentView(root);root.requestApplyInsets();
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);
         content=column();content.setPadding(dp(20),dp(14),dp(20),dp(18));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        if("Run".equals(tab))home();else if("Settings".equals(tab))settings();else if("Detail".equals(tab))detailPage();else historyPage();
+        if("Run".equals(tab))home();else if("Settings".equals(tab))settings();else if("Detail".equals(tab))detailPage();else if("Analytics".equals(tab))analyticsPage();else historyPage();
         LinearLayout nav=row();nav.setPadding(dp(14),dp(6),dp(14),dp(6));
         String active="Detail".equals(tab)?"History":tab;
-        for(String name:new String[]{"Run","History","Settings"})weighted(nav,pill(name,name.equals(active)?0xff263c2c:BG,name.equals(active)?LIME:MUTED,v->show(name)));
+        for(String name:new String[]{"Run","History","Analytics","Settings"}){TextView p=pill(name,name.equals(active)?0xff263c2c:BG,name.equals(active)?LIME:MUTED,v->show(name));p.setPadding(dp(4),dp(12),dp(4),dp(12));p.setSingleLine(true);weighted(nav,p);}
         root.addView(nav);if("Run".equals(tab)){startPreview();render();}
     }
     private void heading(String title,String subtitle){
@@ -86,7 +86,7 @@ public class MainActivity extends Activity implements LocationListener {
     private void home(){
         LinearLayout header=row();header.addView(bold("r/",27,LIME));TextView name=bold("runzone",24,TEXT);name.setPadding(dp(8),0,0,0);weighted(header,name);
         header.addView(pill("Settings",CARD,MUTED,v->show("Settings")));content.addView(header);gap(content,24);
-        smallTitle(content,"TRAIN WITH INTENTION");gap(content,8);content.addView(bold("Find your rhythm.",29,TEXT));gap(content,8);TextView readiness=bold(readinessHint(),13,LIME);readiness.setPadding(0,dp(4),0,dp(4));readiness.setOnClickListener(v->show("History"));readiness.setContentDescription("Today's training readiness. Opens training details.");content.addView(readiness);refreshTraining(t->readiness.setText(readinessHint()));gap(content,8);distanceTarget=pill("Set distance target  ›",CARD,LIME,v->distanceTarget());content.addView(distanceTarget);gap(content,16);
+        smallTitle(content,"TRAIN WITH INTENTION");gap(content,8);content.addView(bold("Find your rhythm.",29,TEXT));gap(content,8);TextView readiness=bold(readinessHint(),13,LIME);readiness.setPadding(0,dp(4),0,dp(4));readiness.setOnClickListener(v->show("Analytics"));readiness.setContentDescription("Today's training readiness. Opens training details.");content.addView(readiness);refreshTraining(t->readiness.setText(readinessHint()));gap(content,8);distanceTarget=pill("Set distance target  ›",CARD,LIME,v->distanceTarget());content.addView(distanceTarget);gap(content,16);
         LinearLayout heartCard=card(),top=row();TextView live=bold("♥  LIVE HEART RATE",11,LIME);live.setLetterSpacing(.1f);weighted(top,live);
         TextView sensor=pill("Sensor  ›",0xff2a3835,TEXT,v->devices());sensor.setMinHeight(dp(36));sensor.setPadding(dp(12),dp(8),dp(12),dp(8));top.addView(sensor);heartCard.addView(top);gap(heartCard,8);
         LinearLayout numbers=row();numbers.setGravity(Gravity.BOTTOM);heart=bold("—",68,TEXT);numbers.addView(heart);TextView unit=text("bpm",17,MUTED);unit.setPadding(dp(8),0,0,dp(12));numbers.addView(unit);
@@ -180,7 +180,7 @@ public class MainActivity extends Activity implements LocationListener {
         content.addView(run);gap(content,22);
 
         smallTitle(content,"AUTO-PAUSE");gap(content,12);LinearLayout auto=card();
-        toggleRow(auto,"Auto-pause","Pauses after 10 seconds below your threshold pace and resumes after 3 seconds above it. Manual pauses always need a manual resume.","autoPause",false,null);
+        toggleRow(auto,"Auto-pause","Pauses after 5 seconds below your threshold pace and resumes after 3 seconds above it. Manual pauses always need a manual resume.","autoPause",false,null);
         divider(auto);settingRow(auto,"Pause when slower than",paceLabel(preferences.getInt("pausePace",720))+" min/km",v->autoPausePace());
         content.addView(auto);gap(content,22);
 
@@ -314,7 +314,7 @@ public class MainActivity extends Activity implements LocationListener {
             if(clean.size()<60||clean.size()<intervals.size()*0.8){new AlertDialog.Builder(this).setTitle("Check didn’t work").setMessage(intervals.isEmpty()?"Your sensor isn’t sending beat-to-beat intervals, so HRV can’t be measured. A chest strap usually works.":"Too many irregular beats were recorded. Moisten the strap’s contacts, stay still and try again.").setPositiveButton("OK",null).show();return;}
             double rmssd=RunAnalysis.rmssd(clean),mean=0;for(double v:clean)mean+=v;mean/=clean.size();int resting=(int)Math.round(60000/mean);
             background.execute(()->{try{MorningChecks.add(this,Collections.singletonList(new TrainingLoad.Check(System.currentTimeMillis(),rmssd,resting)));}catch(Exception e){android.util.Log.w("RunZone","Could not save HRV check",e);}
-                handler.post(()->{new AlertDialog.Builder(this).setTitle("Morning check saved").setMessage(String.format(Locale.getDefault(),"HRV (RMSSD): %.0f ms\nResting heart rate: %d bpm\n\nCheck every morning for a week to set your baseline. Readiness compares each morning with your last 7.",rmssd,resting)).setPositiveButton("See readiness",(d,w)->show("History")).setNegativeButton("Close",(d,w)->show(screen)).show();});});
+                handler.post(()->{new AlertDialog.Builder(this).setTitle("Morning check saved").setMessage(String.format(Locale.getDefault(),"HRV (RMSSD): %.0f ms\nResting heart rate: %d bpm\n\nCheck every morning for a week to set your baseline. Readiness compares each morning with your last 7.",rmssd,resting)).setPositiveButton("See readiness",(d,w)->show("Analytics")).setNegativeButton("Close",(d,w)->show(screen)).show();});});
         };
         service.beatListener=ticks->{for(int t:ticks)if(t>0)intervals.add(t*1000.0/1024);};
         dialog.setOnDismissListener(d->stop.run());
@@ -323,12 +323,17 @@ public class MainActivity extends Activity implements LocationListener {
     private TextView settingRow(LinearLayout parent,String title,String subtitle,View.OnClickListener listener){LinearLayout r=row(),labels=column();labels.addView(bold(title,17,TEXT));gap(labels,6);TextView sub=text(subtitle,12,MUTED);sub.setLineSpacing(dp(3),1);labels.addView(sub);weighted(r,labels);TextView arrow=text("›",27,LIME);arrow.setPadding(dp(12),dp(8),0,dp(8));r.addView(arrow);r.setMinimumHeight(dp(54));r.setOnClickListener(listener);parent.addView(r);return sub;}
     private void historyPage(){
         heading("Your runs","Every run is a step forward.");java.io.File[] files=new java.io.File(getFilesDir(),"runs").listFiles();int count=0;
-        if(files!=null&&files.length>0){trainingSection();trendsSection();}
         if(files!=null){Arrays.sort(files,Collections.reverseOrder());for(java.io.File file:files)try{
             org.json.JSONObject run=new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()),java.nio.charset.StandardCharsets.UTF_8));LinearLayout c=card();smallTitle(c,java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new Date(run.getLong("date"))).toUpperCase(Locale.getDefault()));gap(c,12);
             c.addView(bold(String.format(Locale.getDefault(),"%.2f km",run.getDouble("meters")/1000),30,TEXT));gap(c,8);long seconds=run.getLong("duration")/1000;c.addView(text(String.format(Locale.getDefault(),"%s  ·  %s",seconds>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60):String.format(Locale.getDefault(),"%d:%02d",seconds/60,seconds%60),java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new Date(run.getLong("date")))),13,MUTED));gap(c,12);c.addView(bold("View run & stats  ›",13,LIME));c.setOnClickListener(v->openRun(file));content.addView(c);gap(content,12);count++;
         }catch(Exception ignored){}}
         if(count==0){LinearLayout c=card();c.addView(bold("Your first run starts here.",22,TEXT));gap(c,12);c.addView(text("Finish and save a run to see your progress here.",14,MUTED));gap(c,20);c.addView(pill("Let’s go  →",LIME,BG,v->show("Run")));content.addView(c);}
+    }
+    /** Over-time analytics. Add further long-range trend sections here. */
+    private void analyticsPage(){
+        heading("Analytics","How your training is building over time.");java.io.File[] files=new java.io.File(getFilesDir(),"runs").listFiles();
+        if(files==null||files.length==0){LinearLayout c=card();c.addView(bold("Nothing to analyse yet.",22,TEXT));gap(c,12);c.addView(text("Save a few runs to see your training load and trends here.",14,MUTED));gap(c,20);c.addView(pill("Let’s go  →",LIME,BG,v->show("Run")));content.addView(c);return;}
+        trainingSection();trendsSection();
     }
     private void openRun(java.io.File file){try{detailRun=RunRecord.read(file);detailFile=file;show("Detail");}catch(Exception e){show("History");Toast.makeText(this,"This recording couldn't be opened.",Toast.LENGTH_LONG).show();}}
     private static String durationLabel(long ms){long s=ms/1000;return s>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",s/3600,(s/60)%60,s%60):String.format(Locale.getDefault(),"%02d:%02d",s/60,s%60);}
@@ -342,15 +347,15 @@ public class MainActivity extends Activity implements LocationListener {
         FrameLayout frame=new FrameLayout(this);frame.setBackground(shape(0xffdee7da,22));frame.setClipToOutline(true);map=new LiveMapView(this);frame.addView(map,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout controls=column();controls.addView(mapControl("+",v->map.zoomBy(1)));gap(controls,2);controls.addView(mapControl("−",v->map.zoomBy(-1)));gap(controls,2);TextView fit=mapControl("Fit",v->map.fitRoute(route));fit.setTextSize(13);controls.addView(fit);FrameLayout.LayoutParams controlPosition=new FrameLayout.LayoutParams(dp(44),-2,Gravity.TOP|Gravity.RIGHT);controlPosition.setMargins(0,dp(12),dp(12),0);frame.addView(controls,controlPosition);
         TextView attribution=text("© OpenStreetMap contributors",10,0xff294333);attribution.setBackgroundColor(0xeef8fbf4);attribution.setPadding(dp(8),dp(4),dp(8),dp(4));attribution.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/copyright"))));frame.addView(attribution,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT));content.addView(frame,new LinearLayout.LayoutParams(-1,dp(300)));map.fitRoute(route);gap(content,22);
-        smallTitle(content,"HEART RATE");gap(content,12);LinearLayout heartCard=card();
+        LinearLayout heartCard=section("HEART RATE",null);
         if(run.pulses.isEmpty())heartCard.addView(text("No heart-rate data was recorded for this run.",14,MUTED));else{heartCard.addView(bold("Your effort, beat by beat",18,TEXT));gap(heartCard,10);heartCard.addView(new HeartChart(this,run),new LinearLayout.LayoutParams(-1,dp(150)));if(run.low>0){gap(heartCard,10);heartCard.addView(text("Starting target: "+run.low+"–"+run.high+" bpm",12,MUTED));}}
-        content.addView(heartCard);gap(content,22);analysisSections(run,analysis);List<RunRecord.Split> splits=run.splits();
-        if(!splits.isEmpty()){smallTitle(content,"KILOMETRE SPLITS");gap(content,12);LinearLayout splitCard=card();int index=1;for(RunRecord.Split split:splits){LinearLayout r=row();weighted(r,text(split.meters>=999.5?"Kilometre "+index:String.format(Locale.getDefault(),"Last %.2f km",split.meters/1000),14,TEXT));if(analysis.hasAltitude&&index-1<analysis.gapSplits.size())r.addView(text("GAP "+RunAnalysis.pace(analysis.gapSplits.get(index-1))+"   ",12,MUTED));r.addView(bold(paceLabel(Math.round(split.durationMs/split.meters))+" /km",14,LIME));splitCard.addView(r);gap(splitCard,12);index++;}content.addView(splitCard);gap(content,22);}
+        endSection();analysisSections(run,analysis);List<RunRecord.Split> splits=run.splits();
+        if(!splits.isEmpty()){LinearLayout splitCard=section("KILOMETRE SPLITS",null);int index=1;for(RunRecord.Split split:splits){LinearLayout r=row();weighted(r,text(split.meters>=999.5?"Kilometre "+index:String.format(Locale.getDefault(),"Last %.2f km",split.meters/1000),14,TEXT));if(analysis.hasAltitude&&index-1<analysis.gapSplits.size())r.addView(text("GAP "+RunAnalysis.pace(analysis.gapSplits.get(index-1))+"   ",12,MUTED));r.addView(bold(paceLabel(Math.round(split.durationMs/split.meters))+" /km",14,LIME));splitCard.addView(r);gap(splitCard,12);index++;}endSection();}
         sameRouteSection(run);
         if(run.legacy){content.addView(text("Older recording: start time is estimated, and kilometre splits are unavailable. Heart-rate stats use the samples that were saved.",12,MUTED));gap(content,22);}
-        smallTitle(content,"SYNC & EXPORT");gap(content,12);LinearLayout sync=card();syncLabels.clear();
+        LinearLayout sync=section("SYNC & EXPORT",null);syncLabels.clear();
         for(String provider:CloudAccounts.PROVIDERS){LinearLayout r=row(),labels=column();labels.addView(bold(CloudAccounts.name(provider),16,TEXT));gap(labels,5);TextView state=text(CloudSync.status(this,detailFile.getName(),provider),12,MUTED);syncLabels.put(provider,state);labels.addView(state);weighted(r,labels);r.addView(pill("›",0xff2a3835,LIME,v->accountOptions(provider)));sync.addView(r);gap(sync,14);}
-        sync.addView(pill("Export FIT file  ↗",LIME,BG,v->prepareExport()));gap(sync,12);sync.addView(text("Compatible with Smashrun, Runalyze and Strava. Save a file or share it with another app.",12,MUTED));content.addView(sync);
+        sync.addView(pill("Export FIT file  ↗",LIME,BG,v->prepareExport()));gap(sync,12);sync.addView(text("Compatible with Smashrun, Runalyze and Strava. Save a file or share it with another app.",12,MUTED));endSection();
         gap(content,16);TextView delete=bold("Delete run",15,0xffff8a80);delete.setPadding(dp(8),dp(12),dp(8),dp(12));delete.setOnClickListener(v->confirmDelete());content.addView(delete);
     }
     private static double[] indexes(int n){double[] x=new double[n];for(int i=0;i<n;i++)x[i]=i;return x;}
@@ -358,8 +363,18 @@ public class MainActivity extends Activity implements LocationListener {
     private static String minutes(long seconds){return seconds>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60):String.format(Locale.getDefault(),"%d:%02d",seconds/60,seconds%60);}
     private void addChart(LinearLayout card,SeriesChart chart){gap(card,14);card.addView(chart,new LinearLayout.LayoutParams(-1,dp(150)));}
     private void note(LinearLayout card,String value){gap(card,12);TextView t=text(value,12,MUTED);t.setLineSpacing(dp(3),1);card.addView(t);}
-    private LinearLayout section(String title,String headline){smallTitle(content,title);gap(content,12);LinearLayout c=card();if(headline!=null){c.addView(bold(headline,18,TEXT));gap(c,14);}content.addView(c);return c;}
-    private void endSection(){gap(content,22);}
+    private LinearLayout section(String title,String headline){
+        if(!"Detail".equals(screen)){smallTitle(content,title);gap(content,12);LinearLayout c=card();if(headline!=null){c.addView(bold(headline,18,TEXT));gap(c,14);}content.addView(c);return c;}
+        // Detail screen: collapsible accordion; open state survives re-renders.
+        LinearLayout header=row();header.setMinimumHeight(dp(48));TextView t=bold(title,11,MUTED);t.setLetterSpacing(.13f);weighted(header,t);
+        boolean open=openSections.contains(title);TextView chevron=bold(open?"▾":"▸",18,LIME);header.addView(chevron);content.addView(header);
+        LinearLayout body=column();body.setPadding(0,dp(6),0,0);LinearLayout c=card();if(headline!=null){c.addView(bold(headline,18,TEXT));gap(c,14);}body.addView(c);body.setVisibility(open?View.VISIBLE:View.GONE);content.addView(body);
+        header.setContentDescription(title+(open?", expanded":", collapsed"));
+        header.setOnClickListener(v->{boolean now=body.getVisibility()!=View.VISIBLE;body.setVisibility(now?View.VISIBLE:View.GONE);chevron.setText(now?"▾":"▸");header.setContentDescription(title+(now?", expanded":", collapsed"));if(now)openSections.add(title);else openSections.remove(title);});
+        return c;
+    }
+    private void endSection(){gap(content,"Detail".equals(screen)?8:22);}
+    private final java.util.HashSet<String> openSections=new java.util.HashSet<>(Arrays.asList("YOUR ROUTE","HEART RATE"));
     private void analysisSections(RunRecord run,RunAnalysis a){
         String end=durationLabel(run.durationMs);double[] time=indexes(a.n);
         if(a.hasRoute&&a.hasHeart){
@@ -462,7 +477,7 @@ public class MainActivity extends Activity implements LocationListener {
             long now=System.currentTimeMillis(),cutoff=now-84L*86400000;
             for(java.io.File file:runFiles(dir)){try{RunRecord r=RunRecord.read(file);if(r.startTime>=cutoff){runs.add(r);analyses.add(new RunAnalysis(r));}}catch(Exception ignored){}}
             handler.post(()->{
-                if(!"History".equals(screen))return;c.removeView(waiting);
+                if(!"Analytics".equals(screen))return;c.removeView(waiting);
                 if(runs.isEmpty()){c.addView(text("No runs in the last 12 weeks.",13,MUTED));return;}
                 double[] weeks=indexes(12),km=new double[12];
                 for(RunRecord r:runs){int w=11-(int)((now-r.startTime)/(7L*86400000));if(w>=0&&w<12)km[w]+=r.meters/1000;}
@@ -564,14 +579,21 @@ public class MainActivity extends Activity implements LocationListener {
         }else connectAccount(provider);
     }
     private void connectAccount(String provider){
+            if("runalyze".equals(provider)&&(!CloudAccounts.configured(provider)||CloudAccounts.setupPending(this,provider))){runalyzeTokenDialog();return;}
             if(!CloudAccounts.configured(provider)&&!"smashrun".equals(provider)){new AlertDialog.Builder(this).setTitle("Account connections need setup").setMessage("RunZone’s shared account service has not been configured in this build yet. Once it is live, every user can sign in with their own account here. FIT file export is available now.").setPositiveButton("OK",null).show();return;}
             if(CloudAccounts.setupPending(this,provider)){CloudAccounts.refreshReadiness(this);new AlertDialog.Builder(this).setTitle(CloudAccounts.name(provider)+" connection not available yet").setMessage("This connection is still being set up for RunZone. Try again later. FIT file export is available now.").setPositiveButton("OK",null).show();return;}
             new AlertDialog.Builder(this).setTitle("Connect "+CloudAccounts.name(provider)+"?").setMessage("You'll sign in with "+CloudAccounts.name(provider)+". New saved runs will sync automatically; older runs sync only when you choose. You can turn this off or disconnect in Settings."+("smashrun".equals(provider)?" When Smashrun access expires, sign in again to continue syncing.":"")).setPositiveButton("Continue",(d,w)->background.execute(()->{try{Uri authorize=CloudAccounts.begin(this,provider);runOnUiThread(()->startActivity(new Intent(Intent.ACTION_VIEW,authorize)));}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Could not start sign-in. The service may not be configured yet.",Toast.LENGTH_LONG).show());}})).setNegativeButton("Cancel",null).show();
     }
+    private void runalyzeTokenDialog(){
+            EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Personal API token");input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            new AlertDialog.Builder(this).setTitle("Connect Runalyze").setMessage("In Runalyze, open Settings → Personal API, create a token that can upload activities, then paste it here. It's stored encrypted on this phone only.").setView(input)
+                .setPositiveButton("Connect",(d,w)->{try{CloudAccounts.savePersonalToken(this,"runalyze",input.getText().toString());Toast.makeText(this,"Runalyze connected. New runs will sync automatically.",Toast.LENGTH_LONG).show();show(screen);}catch(Exception e){Toast.makeText(this,"That doesn't look like a Runalyze token.",Toast.LENGTH_LONG).show();}})
+                .setNegativeButton("Cancel",null).show();
+    }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(intent.getBooleanExtra("checkUpdate",false)){intent.removeExtra("checkUpdate");AppUpdates.check(this,true);}setIntent(intent);handleAccountCallback(intent);}
     private void handleAccountCallback(Intent intent){
         Uri uri=intent.getData();
-        if(uri==null||!"runzone".equals(uri.getScheme())||!"accounts".equals(uri.getHost()))return;
+        if(uri==null||!"runzone".equals(uri.getScheme())||!("accounts".equals(uri.getHost())||"localhost".equals(uri.getHost())))return;
         setIntent(new Intent(this,MainActivity.class));
         background.execute(()->{
             try{

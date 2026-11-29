@@ -51,6 +51,7 @@ final class CloudSync {
                 else{
                     RunRecord run=RunRecord.read(file);ByteArrayOutputStream fit=new ByteArrayOutputStream();FitExporter.write(run,fit);byte[] bytes=fit.toByteArray();String filename="runzone-"+name.replace(".json","")+".fit";
                     if("smashrun".equals(provider))response=SyncHttp.upload("https://api.smashrun.com/v1/my/activities/",token,bytes,filename,false);
+                    else if(CloudAccounts.personal(c,provider))response=SyncHttp.uploadRunalyzePersonal(token,bytes,filename);
                     else response=SyncHttp.upload("strava".equals(provider)?"https://www.strava.com/api/v3/uploads":"https://runalyze.com/api/v1/activities/uploads",token,bytes,filename,"strava".equals(provider));
                 }
                 if(response.code==401){try{CloudAccounts.accessToken(c,provider,true);item.put("status","retry");retry=true;}catch(CloudAccounts.Reconnect e){item.put("status","auth");}}

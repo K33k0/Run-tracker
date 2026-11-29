@@ -15,6 +15,9 @@ android {
         versionCode providers.gradleProperty('releaseVersionCode').map { it.toInteger() }.getOrElse(3)
         versionName providers.gradleProperty('releaseVersion').getOrElse('1.2')
         buildConfigField 'String', 'SMASHRUN_CLIENT_ID', groovy.json.JsonOutput.toJson(project.findProperty('smashrunClientId') ?: 'client')
+        // Personal Strava API app (strava.com/settings/api). Put these in ~/.gradle/gradle.properties, never in the repo.
+        buildConfigField 'String', 'STRAVA_CLIENT_ID', groovy.json.JsonOutput.toJson(project.findProperty('stravaClientId') ?: '')
+        buildConfigField 'String', 'STRAVA_CLIENT_SECRET', groovy.json.JsonOutput.toJson(project.findProperty('stravaClientSecret') ?: '')
         buildConfigField 'String', 'OAUTH_BASE_URL', groovy.json.JsonOutput.toJson(project.findProperty('oauthBaseUrl') ?: '')
     }
     buildFeatures { buildConfig true }

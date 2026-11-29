@@ -16,11 +16,14 @@ final class SyncHttp {
         }finally{connection.disconnect();}
     }
     static Response json(String url,JSONObject input)throws IOException{return request(url,"POST",Collections.singletonMap("Content-Type","application/json"),input.toString().getBytes(StandardCharsets.UTF_8));}
-    static Response upload(String url,String token,byte[] fit,String filename,boolean strava)throws IOException{
+    static Response upload(String url,String token,byte[] fit,String filename,boolean strava)throws IOException{return upload(url,"Authorization","Bearer "+token,fit,filename,strava);}
+    /** Runalyze personal API: the token goes in a "token" header, as in Runalyze's official upload example. */
+    static Response uploadRunalyzePersonal(String token,byte[] fit,String filename)throws IOException{return upload("https://runalyze.com/api/v1/activities/uploads","token",token,fit,filename,false);}
+    private static Response upload(String url,String authHeader,String authValue,byte[] fit,String filename,boolean strava)throws IOException{
         String boundary="RunZone"+UUID.randomUUID().toString().replace("-","");ByteArrayOutputStream body=new ByteArrayOutputStream();
         if(strava){field(body,boundary,"data_type","fit");field(body,boundary,"sport_type","Run");field(body,boundary,"external_id",filename);}
         body.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\""+filename+"\"\r\nContent-Type: "+FitExporter.MIME_TYPE+"\r\n\r\n").getBytes(StandardCharsets.UTF_8));body.write(fit);body.write(("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8));
-        Map<String,String> headers=new HashMap<>();headers.put("Content-Type","multipart/form-data; boundary="+boundary);headers.put("Authorization","Bearer "+token);return request(url,"POST",headers,body.toByteArray());
+        Map<String,String> headers=new HashMap<>();headers.put("Content-Type","multipart/form-data; boundary="+boundary);headers.put(authHeader,authValue);return request(url,"POST",headers,body.toByteArray());
     }
     private static void field(OutputStream out,String boundary,String name,String value)throws IOException{out.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\""+name+"\"\r\n\r\n"+value+"\r\n").getBytes(StandardCharsets.UTF_8));}
 }

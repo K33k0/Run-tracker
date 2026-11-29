@@ -1,3 +1,17 @@
+# Direct connections (no RunZone server)
+
+Like Smashrun, Strava and Runalyze can now connect straight from the phone. The broker below is optional.
+
+- **Runalyze:** each runner creates a personal API token in Runalyze (Settings > Personal API, allow activity upload) and pastes it when tapping *Sync to Runalyze*. No app approval needed.
+- **Strava:** create your own app at https://www.strava.com/settings/api with Authorization Callback Domain `localhost`. Put its values in `~/.gradle/gradle.properties` (never in the repo):
+
+  ```
+  stravaClientId=YOUR_ID
+  stravaClientSecret=YOUR_SECRET
+  ```
+
+  Then build. The secret is inside that APK, so use it for personal builds only. A new Strava app is limited to its owner's account (athlete capacity 1).
+
 # Activate RunZone's account connections
 
 Hosting is ready at **https://runzone.wtechlab.uk**. These registrations are done once by RunZone's owner. People using the shared APK subsequently sign into their own accounts; they do not create developer apps or copy tokens.
