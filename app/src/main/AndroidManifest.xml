@@ -20,7 +20,7 @@
     <application android:label="RunZone" android:icon="@drawable/ic_launcher" android:theme="@style/AppTheme" android:allowBackup="false" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="runzone" android:host="accounts"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="runzone" android:host="accounts"/><data android:scheme="runzone" android:host="localhost"/></intent-filter>
         </activity>
         <service android:name=".RunService" android:exported="false" android:foregroundServiceType="location|connectedDevice"/>
         <provider android:name=".ExportProvider" android:authorities="${applicationId}.exports" android:exported="false" android:grantUriPermissions="true"/>

@@ -579,14 +579,21 @@ public class MainActivity extends Activity implements LocationListener {
         }else connectAccount(provider);
     }
     private void connectAccount(String provider){
+            if("runalyze".equals(provider)&&(!CloudAccounts.configured(provider)||CloudAccounts.setupPending(this,provider))){runalyzeTokenDialog();return;}
             if(!CloudAccounts.configured(provider)&&!"smashrun".equals(provider)){new AlertDialog.Builder(this).setTitle("Account connections need setup").setMessage("RunZone’s shared account service has not been configured in this build yet. Once it is live, every user can sign in with their own account here. FIT file export is available now.").setPositiveButton("OK",null).show();return;}
             if(CloudAccounts.setupPending(this,provider)){CloudAccounts.refreshReadiness(this);new AlertDialog.Builder(this).setTitle(CloudAccounts.name(provider)+" connection not available yet").setMessage("This connection is still being set up for RunZone. Try again later. FIT file export is available now.").setPositiveButton("OK",null).show();return;}
             new AlertDialog.Builder(this).setTitle("Connect "+CloudAccounts.name(provider)+"?").setMessage("You'll sign in with "+CloudAccounts.name(provider)+". New saved runs will sync automatically; older runs sync only when you choose. You can turn this off or disconnect in Settings."+("smashrun".equals(provider)?" When Smashrun access expires, sign in again to continue syncing.":"")).setPositiveButton("Continue",(d,w)->background.execute(()->{try{Uri authorize=CloudAccounts.begin(this,provider);runOnUiThread(()->startActivity(new Intent(Intent.ACTION_VIEW,authorize)));}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Could not start sign-in. The service may not be configured yet.",Toast.LENGTH_LONG).show());}})).setNegativeButton("Cancel",null).show();
     }
+    private void runalyzeTokenDialog(){
+            EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Personal API token");input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            new AlertDialog.Builder(this).setTitle("Connect Runalyze").setMessage("In Runalyze, open Settings → Personal API, create a token that can upload activities, then paste it here. It's stored encrypted on this phone only.").setView(input)
+                .setPositiveButton("Connect",(d,w)->{try{CloudAccounts.savePersonalToken(this,"runalyze",input.getText().toString());Toast.makeText(this,"Runalyze connected. New runs will sync automatically.",Toast.LENGTH_LONG).show();show(screen);}catch(Exception e){Toast.makeText(this,"That doesn't look like a Runalyze token.",Toast.LENGTH_LONG).show();}})
+                .setNegativeButton("Cancel",null).show();
+    }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);if(intent.getBooleanExtra("checkUpdate",false)){intent.removeExtra("checkUpdate");AppUpdates.check(this,true);}setIntent(intent);handleAccountCallback(intent);}
     private void handleAccountCallback(Intent intent){
         Uri uri=intent.getData();
-        if(uri==null||!"runzone".equals(uri.getScheme())||!"accounts".equals(uri.getHost()))return;
+        if(uri==null||!"runzone".equals(uri.getScheme())||!("accounts".equals(uri.getHost())||"localhost".equals(uri.getHost())))return;
         setIntent(new Intent(this,MainActivity.class));
         background.execute(()->{
             try{
