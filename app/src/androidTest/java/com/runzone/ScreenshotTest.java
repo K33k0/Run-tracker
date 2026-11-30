@@ -92,6 +92,10 @@ public class ScreenshotTest {
             pressBack();
             RunRecord run=RunRecord.read(runs[runs.length-1]);RunAnalysis analysis=new RunAnalysis(run);
             for(ShareCard.Format f:ShareCard.Format.values())for(ShareCard.Theme t:ShareCard.Theme.values())save("6-card-"+f.name().toLowerCase()+"-"+t.name().toLowerCase(),ShareCard.render(run,analysis,f,t));
+            Bitmap photo=Bitmap.createBitmap(900,1400,Bitmap.Config.ARGB_8888);android.graphics.Canvas pc=new android.graphics.Canvas(photo);android.graphics.Paint pp=new android.graphics.Paint();
+            pp.setShader(new android.graphics.LinearGradient(0,0,900,1400,0xff3a7bd5,0xffe8a87c,android.graphics.Shader.TileMode.CLAMP));pc.drawRect(0,0,900,1400,pp);
+            ShareCard.Caption caption=new ShareCard.Caption();caption.text="Sunday long run\nfelt amazing";caption.backdrop=ShareCard.Caption.Backdrop.BOX;caption.color=0xffff2d87;caption.y=0.35f;
+            for(ShareCard.Format f:ShareCard.Format.values())save("7-photo-"+f.name().toLowerCase(),ShareCard.render(run,analysis,f,ShareCard.Theme.PHOTO,photo,caption));
             call(scenario,"show",String.class,"Settings");settle();
             for(String section:new String[]{"YOUR HEART","DURING A RUN","YOUR DATA","SENSOR & PHONE"})assertTrue("Missing section "+section,hasText(scenario,section));
             capture(scenario,"4-settings",5);
