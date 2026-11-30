@@ -1,5 +1,12 @@
 # RunZone changelog
 
+## v1.6.0
+
+- New full-screen share editor: the card fills the screen, with Shape, Background, Stats and Text tabs along the bottom.
+- Place your photo: drag to move it, pinch to zoom and twist to rotate. Reset puts it back.
+- Choose which stats go on your card (up to six) and whether to show the highlight line.
+- Removed the Wynne card style.
+
 ## v1.5.0
 
 - Share cards: use your own photo as the background, and add your own text with a choice of font, colour, highlight style, alignment and size. Drag the text on the preview to place it.
