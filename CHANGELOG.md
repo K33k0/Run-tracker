@@ -1,5 +1,11 @@
 # RunZone changelog
 
+## Unreleased
+
+- Share cards: use your own photo as the background, and add your own text with a choice of font, colour, highlight style, alignment and size. Drag the text on the preview to place it.
+- New Wynne card style in the For The Wynne colours.
+- Branding: RunZone is now shown as made by For The Wynne. Settings → About links to the website, privacy notice, support email and Ko-fi.
+
 ## v1.4.1
 
 - Every chart in a run's details now has a short "What this means" note: what the graph shows, whether this run looked good, and one thing to try next time. That covers heart rate, efficiency, pace, time in zone, stride, heart-rate variability and recovery.
