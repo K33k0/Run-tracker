@@ -509,6 +509,8 @@ public class MainActivity extends Activity implements LocationListener {
     private Bitmap shareBitmap,sharePhoto;
     private ShareCard.Caption shareCaption=new ShareCard.Caption();
     private final ShareCard.PhotoFrame shareFrame=new ShareCard.PhotoFrame();
+    private final LinkedHashSet<String> shareStats=new LinkedHashSet<>();
+    private boolean shareHighlight=true;
     private Runnable shareRedraw,shareRestyle;
     private int shareGeneration;
     private static final int[] CAPTION_COLOURS={0xffffffff,0xff111111,0xffc2f970,0xffff2d87,0xff8b83f5,0xffffd23f,0xff5ad1ff};
@@ -559,6 +561,27 @@ public class MainActivity extends Activity implements LocationListener {
         LinearLayout.LayoutParams half=new LinearLayout.LayoutParams(0,-2,1);half.rightMargin=dp(6);photoRow.addView(changePhoto,half);LinearLayout.LayoutParams half2=new LinearLayout.LayoutParams(0,-2,1);half2.rightMargin=dp(6);photoRow.addView(resetPhoto,half2);photoRow.addView(removePhoto,new LinearLayout.LayoutParams(0,-2,1));box.addView(photoRow);gap(box,18);
 
         // Text overlay.
+        // Which stats go on the card.
+        List<ShareCard.Stat> available=ShareCard.allStats(run,analysis);String highlightLine=ShareCard.highlight(run,analysis);
+        shareStats.clear();for(ShareCard.Stat st:ShareCard.stats(run,analysis))shareStats.add(st.label);shareHighlight=true;
+        smallTitle(box,"STATS");gap(box,4);TextView statsCount=text("",11,MUTED);box.addView(statsCount);gap(box,8);
+        ArrayList<TextView> statPills=new ArrayList<>();LinearLayout statRow=null;
+        for(int i=0;i<available.size();i++){
+            if(i%3==0){statRow=row();box.addView(statRow);if(i>0)((LinearLayout.LayoutParams)statRow.getLayoutParams()).topMargin=dp(6);}
+            ShareCard.Stat st=available.get(i);
+            TextView t=choicePill(st.label.charAt(0)+st.label.substring(1).toLowerCase(Locale.ROOT),v->{
+                if(shareStats.contains(st.label))shareStats.remove(st.label);
+                else if(shareStats.size()>=ShareCard.MAX_STATS){Toast.makeText(this,"Up to "+ShareCard.MAX_STATS+" stats fit on a card",Toast.LENGTH_SHORT).show();return;}
+                else shareStats.add(st.label);
+                shareRestyle.run();shareRedraw.run();});
+            statPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);statRow.addView(t,lp);
+        }
+        if(statRow!=null)for(int pad=available.size()%3;pad>0&&pad<3;pad++){View filler=new View(this);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,1,1);lp.rightMargin=dp(6);statRow.addView(filler,lp);}
+        TextView highlightPill=null;
+        if(highlightLine!=null){gap(box,10);highlightPill=choicePill("Highlight: "+highlightLine,v->{shareHighlight=!shareHighlight;shareRestyle.run();shareRedraw.run();});highlightPill.setSingleLine(true);highlightPill.setEllipsize(android.text.TextUtils.TruncateAt.END);box.addView(highlightPill,new LinearLayout.LayoutParams(-1,-2));}
+        TextView highlightToggle=highlightPill;
+        gap(box,18);
+
         smallTitle(box,"YOUR TEXT");gap(box,8);
         EditText caption=new EditText(this);caption.setHint("Add text…");caption.setText(shareCaption.text);caption.setTextColor(TEXT);caption.setHintTextColor(MUTED);caption.setBackground(shape(CARD,14));caption.setPadding(dp(14),dp(12),dp(14),dp(12));caption.setMinLines(1);caption.setMaxLines(4);
         caption.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -588,6 +611,9 @@ public class MainActivity extends Activity implements LocationListener {
             for(int i=0;i<formatPills.size();i++)styleChoice(formatPills.get(i),ShareCard.Format.values()[i]==shareFormat);
             for(int i=0;i<themePills.size();i++)styleChoice(themePills.get(i),ShareCard.Theme.values()[i]==shareTheme);
             photoRow.setVisibility(sharePhoto!=null?View.VISIBLE:View.GONE);
+            for(int i=0;i<statPills.size();i++)styleChoice(statPills.get(i),shareStats.contains(available.get(i).label));
+            statsCount.setText(shareStats.size()+" of up to "+ShareCard.MAX_STATS+" shown · tap to add or remove");
+            if(highlightToggle!=null)styleChoice(highlightToggle,shareHighlight);
             for(int i=0;i<fontPills.size();i++)styleChoice(fontPills.get(i),ShareCard.Caption.Font.values()[i]==shareCaption.font);
             for(int i=0;i<backdropPills.size();i++)styleChoice(backdropPills.get(i),ShareCard.Caption.Backdrop.values()[i]==shareCaption.backdrop);
             for(int i=0;i<alignPills.size();i++)styleChoice(alignPills.get(i),alignValues[i]==shareCaption.align);
@@ -648,8 +674,8 @@ public class MainActivity extends Activity implements LocationListener {
         shareRedraw=()->{
             if(rendering[0]){again[0]=true;return;}
             rendering[0]=true;int generation=++shareGeneration;
-            ShareCard.Format f=shareFormat;ShareCard.Theme th=shareTheme;Bitmap photo=sharePhoto;ShareCard.Caption cap=shareCaption.copy();ShareCard.PhotoFrame pf=shareFrame.copy();
-            background.execute(()->{Bitmap b=ShareCard.render(run,analysis,f,th,photo,pf,cap);handler.post(()->{
+            ShareCard.Format f=shareFormat;ShareCard.Theme th=shareTheme;Bitmap photo=sharePhoto;ShareCard.Caption cap=shareCaption.copy();ShareCard.PhotoFrame pf=shareFrame.copy();List<String> chosen=new ArrayList<>(shareStats);boolean hl=shareHighlight;
+            background.execute(()->{Bitmap b=ShareCard.render(run,analysis,f,th,photo,pf,cap,chosen,hl);handler.post(()->{
                 rendering[0]=false;
                 if(generation==shareGeneration){Bitmap old=shareBitmap;shareBitmap=b;preview.setImageBitmap(b);if(old!=null&&old!=b)old.recycle();}else b.recycle();
                 if(again[0]){again[0]=false;shareRedraw.run();}

@@ -98,6 +98,7 @@ public class ScreenshotTest {
             for(ShareCard.Format f:ShareCard.Format.values())save("7-photo-"+f.name().toLowerCase(),ShareCard.render(run,analysis,f,ShareCard.Theme.PHOTO,photo,caption));
             ShareCard.PhotoFrame frame=new ShareCard.PhotoFrame();frame.zoom=1.6f;frame.rotation=12;frame.dx=-0.1f;frame.dy=0.05f;
             save("7-photo-framed",ShareCard.render(run,analysis,ShareCard.Format.POST,ShareCard.Theme.PHOTO,photo,frame,caption));
+            save("8-chosen-stats",ShareCard.render(run,analysis,ShareCard.Format.POST,ShareCard.Theme.NIGHT,null,null,null,java.util.Arrays.asList("PACE","AVG HR","CLIMB"),false));
             call(scenario,"show",String.class,"Settings");settle();
             for(String section:new String[]{"YOUR HEART","DURING A RUN","YOUR DATA","SENSOR & PHONE"})assertTrue("Missing section "+section,hasText(scenario,section));
             capture(scenario,"4-settings",5);

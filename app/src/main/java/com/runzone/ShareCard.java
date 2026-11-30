@@ -15,7 +15,6 @@ public final class ShareCard {
         NIGHT("Night",0xff101819,0xff1b2627,0xfff2f5ee,0xff9eafaa,0xffc2f970),
         LIME("Lime",0xffc2f970,0xffb1e85f,0xff101819,0xff35502a,0xff101819),
         DAWN("Dawn",0xfff4f1ea,0xffe8e4da,0xff1a2422,0xff6c7a75,0xffe0603c),
-        WYNNE("Wynne",0xff0f1123,0xff171a33,0xffecebf7,0xffa3a1b8,0xffff2d87),
         /** Your own photo behind the stats. Without a photo it falls back to a dark card. */
         PHOTO("Photo",0xff0b0d12,0x8c000000,0xffffffff,0xffd8d8d8,0xffc2f970);
         public final String label;public final int background,panel,text,muted,accent;
@@ -51,8 +50,14 @@ public final class ShareCard {
     }
     private ShareCard(){}
 
+    /** Most a card has room for: two rows of three. */
+    public static final int MAX_STATS=6;
+
     /** The headline numbers, then the most interesting analysis figures this run has data for. */
-    public static List<Stat> stats(RunRecord run,RunAnalysis a){
+    public static List<Stat> stats(RunRecord run,RunAnalysis a){List<Stat> all=allStats(run,a);return all.subList(0,Math.min(MAX_STATS,all.size()));}
+
+    /** Every stat this run has data for, in card order. */
+    public static List<Stat> allStats(RunRecord run,RunAnalysis a){
         ArrayList<Stat> stats=new ArrayList<>();
         long seconds=run.durationMs/1000;
         stats.add(new Stat("TIME",SeriesChart.clock(seconds),seconds>=3600?"h:mm:ss":"min:sec"));
@@ -65,7 +70,7 @@ public final class ShareCard {
         if(zone>=60)stats.add(new Stat("IN ZONE",Math.round(100.0*a.secondsIn/zone)+"%",run.low+"–"+run.high));
         if(Double.isFinite(a.averageCadence))stats.add(new Stat("CADENCE",String.format(Locale.getDefault(),"%.0f",a.averageCadence),"spm"));
         if(Double.isFinite(a.decouplingPercent))stats.add(new Stat("DRIFT",String.format(Locale.getDefault(),"%.1f%%",a.decouplingPercent),"Pa:HR"));
-        return stats.subList(0,Math.min(6,stats.size()));
+        return stats;
     }
 
     /** One line worth bragging about, or null. */
@@ -99,7 +104,10 @@ public final class ShareCard {
     /** Renders the card. {@code photo} is used only by the Photo theme; {@code caption} may be null. */
     public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,Caption caption){return render(run,a,format,theme,photo,null,caption);}
 
-    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,PhotoFrame frame,Caption caption){
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,PhotoFrame frame,Caption caption){return render(run,a,format,theme,photo,frame,caption,null,true);}
+
+    /** {@code chosen} lists the stat labels to show, in any order (null shows the default six). {@code showHighlight} turns the highlight line on or off. */
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,PhotoFrame frame,Caption caption,Collection<String> chosen,boolean showHighlight){
         int w=format.width,h=format.height;
         Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bitmap);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);Typeface medium=Typeface.create("sans-serif-medium",Typeface.NORMAL),regular=Typeface.create("sans-serif",Typeface.NORMAL),black=Typeface.create("sans-serif-black",Typeface.NORMAL);
@@ -135,9 +143,11 @@ public final class ShareCard {
         y+=format==Format.SQUARE?70:110;
 
         // Stats grid at the bottom, highlight above it.
-        List<Stat> stats=stats(run,a);int columns=3,rows=(stats.size()+columns-1)/columns;
+        List<Stat> stats;
+        if(chosen==null)stats=stats(run,a);else{stats=new ArrayList<>();for(Stat s:allStats(run,a))if(chosen.contains(s.label)&&stats.size()<MAX_STATS)stats.add(s);}
+        int columns=3,rows=(stats.size()+columns-1)/columns;
         float cell=format==Format.SQUARE?140:170,gridTop=h-m-rows*cell;
-        String line=highlight(run,a);
+        String line=showHighlight?highlight(run,a):null;
         float routeBottom=gridTop-(line!=null?140:40);
         if(line!=null){
             // Pill: 32 px dot inset, 22 px gap, text, 32 px right padding.
@@ -172,7 +182,7 @@ public final class ShareCard {
         }
 
         // Stats grid.
-        p.clearShadowLayer();p.setColor(theme.panel);c.drawRoundRect(m-24,gridTop-30,w-m+24,h-m+24,40,40,p);
+        p.clearShadowLayer();if(!stats.isEmpty()){p.setColor(theme.panel);c.drawRoundRect(m-24,gridTop-30,w-m+24,h-m+24,40,40,p);}
         float colW=(w-2*m)/columns;
         for(int i=0;i<stats.size();i++){
             Stat s=stats.get(i);float x=m+(i%columns)*colW,top=gridTop+(i/columns)*cell;
