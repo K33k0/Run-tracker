@@ -1,6 +1,6 @@
 # RunZone changelog
 
-## Unreleased
+## v1.5.0
 
 - Share cards: use your own photo as the background, and add your own text with a choice of font, colour, highlight style, alignment and size. Drag the text on the preview to place it.
 - New Wynne card style in the For The Wynne colours.
