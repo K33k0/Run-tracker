@@ -541,86 +541,112 @@ public class MainActivity extends Activity implements LocationListener {
     }
     private TextView choicePill(String label,View.OnClickListener l){TextView t=pill(label,CARD,MUTED,l);t.setMinHeight(dp(40));t.setPadding(dp(10),dp(8),dp(10),dp(8));t.setTextSize(13);return t;}
     private void styleChoice(TextView t,boolean on){t.setBackground(shape(on?0xff263c2c:CARD,14));t.setTextColor(on?LIME:MUTED);}
+    private HorizontalScrollView strip(LinearLayout content){HorizontalScrollView h=new HorizontalScrollView(this);h.setHorizontalScrollBarEnabled(false);h.addView(content);return h;}
+    private void addChip(LinearLayout parent,View chip){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(6);parent.addView(chip,lp);}
+    /** Full-screen share editor: the card fills the screen, one tray of options shows at a time, chosen from the tabs along the bottom. */
     private void shareRun(){
         RunRecord run=detailRun;if(run==null)return;String id=detailFile.getName().replace(".json","");
         RunAnalysis analysis=new RunAnalysis(run);
-        LinearLayout box=column();box.setPadding(dp(20),dp(16),dp(20),dp(8));
-        FrameLayout frame=new FrameLayout(this);frame.setBackground(shape(0xff0b1112,18));frame.setClipToOutline(true);
-        ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setContentDescription("Share card preview. Drag to move your text.");
-        frame.addView(preview,new FrameLayout.LayoutParams(-1,-1));
-        int previewHeight=Math.round(getResources().getDisplayMetrics().heightPixels*0.5f);
-        box.addView(frame,new LinearLayout.LayoutParams(-1,previewHeight));gap(box,6);
-        TextView dragHint=text("",11,MUTED);dragHint.setGravity(Gravity.CENTER);box.addView(dragHint,new LinearLayout.LayoutParams(-1,-2));gap(box,12);
+        Dialog dialog=new Dialog(this,android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout screenRoot=column();screenRoot.setBackgroundColor(BG);
 
-        LinearLayout formats=row();ArrayList<TextView> formatPills=new ArrayList<>(),themePills=new ArrayList<>();
-        HorizontalScrollView themeScroll=new HorizontalScrollView(this);themeScroll.setHorizontalScrollBarEnabled(false);LinearLayout themes=row();themeScroll.addView(themes);
-        for(ShareCard.Format f:ShareCard.Format.values()){TextView t=choicePill(f.label,v->{shareFormat=f;shareRestyle.run();shareRedraw.run();});formatPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);formats.addView(t,lp);}
-        for(ShareCard.Theme th:ShareCard.Theme.values()){TextView t=choicePill(th==ShareCard.Theme.PHOTO?"Photo  ＋":th.label,v->{if(th==ShareCard.Theme.PHOTO&&sharePhoto==null){pickSharePhoto();return;}shareTheme=th;shareRestyle.run();shareRedraw.run();});t.setMinWidth(dp(76));themePills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(6);themes.addView(t,lp);}
-        smallTitle(box,"SHAPE");gap(box,8);box.addView(formats);gap(box,14);smallTitle(box,"BACKGROUND");gap(box,8);box.addView(themeScroll);gap(box,8);
-        LinearLayout photoRow=row();TextView changePhoto=choicePill("Change",v->pickSharePhoto()),resetPhoto=choicePill("Reset",v->{shareFrame.reset();shareRedraw.run();}),removePhoto=choicePill("Remove",v->{sharePhoto=null;shareFrame.reset();if(shareTheme==ShareCard.Theme.PHOTO)shareTheme=ShareCard.Theme.NIGHT;shareRestyle.run();shareRedraw.run();});
-        LinearLayout.LayoutParams half=new LinearLayout.LayoutParams(0,-2,1);half.rightMargin=dp(6);photoRow.addView(changePhoto,half);LinearLayout.LayoutParams half2=new LinearLayout.LayoutParams(0,-2,1);half2.rightMargin=dp(6);photoRow.addView(resetPhoto,half2);photoRow.addView(removePhoto,new LinearLayout.LayoutParams(0,-2,1));box.addView(photoRow);gap(box,18);
+        // Top bar: close, title, save, share.
+        LinearLayout bar=row();bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(4),dp(6),dp(12),dp(6));
+        TextView close=text("✕",20,TEXT);close.setGravity(Gravity.CENTER);close.setContentDescription("Close");close.setOnClickListener(v->dialog.dismiss());bar.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView title=bold("Share run",17,TEXT);weighted(bar,title);
+        TextView save=null;
+        if(Build.VERSION.SDK_INT>=29){save=bold("Save",14,TEXT);save.setGravity(Gravity.CENTER);save.setPadding(dp(14),0,dp(14),0);save.setContentDescription("Save to Photos");bar.addView(save,new LinearLayout.LayoutParams(-2,dp(40)));}
+        TextView send=pill("Share  ↗",LIME,BG,null);send.setMinHeight(dp(40));send.setPadding(dp(16),dp(8),dp(16),dp(8));bar.addView(send,new LinearLayout.LayoutParams(-2,-2));
+        screenRoot.addView(bar);
 
-        // Text overlay.
-        // Which stats go on the card.
+        // Preview fills the rest.
+        ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setContentDescription("Share card preview");
+        LinearLayout.LayoutParams previewLp=new LinearLayout.LayoutParams(-1,0,1);previewLp.setMargins(dp(16),dp(4),dp(16),dp(4));screenRoot.addView(preview,previewLp);
+        TextView dragHint=text("",11,MUTED);dragHint.setGravity(Gravity.CENTER);dragHint.setPadding(dp(16),dp(2),dp(16),dp(6));screenRoot.addView(dragHint,new LinearLayout.LayoutParams(-1,-2));
+
+        // Trays.
+        FrameLayout trays=new FrameLayout(this);trays.setPadding(dp(16),dp(10),dp(16),dp(10));screenRoot.addView(trays,new LinearLayout.LayoutParams(-1,-2));
+
+        LinearLayout shapeTray=row();ArrayList<TextView> formatPills=new ArrayList<>();
+        for(ShareCard.Format f:ShareCard.Format.values()){TextView t=choicePill(f.label,v->{shareFormat=f;shareRestyle.run();shareRedraw.run();});formatPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);shapeTray.addView(t,lp);}
+
+        LinearLayout backgroundTray=column();LinearLayout themes=row();ArrayList<TextView> themePills=new ArrayList<>();
+        for(ShareCard.Theme th:ShareCard.Theme.values()){TextView t=choicePill(th==ShareCard.Theme.PHOTO?"Photo  ＋":th.label,v->{if(th==ShareCard.Theme.PHOTO&&sharePhoto==null){pickSharePhoto();return;}shareTheme=th;shareRestyle.run();shareRedraw.run();});t.setMinWidth(dp(72));themePills.add(t);addChip(themes,t);}
+        backgroundTray.addView(strip(themes));
+        LinearLayout photoRow=row();photoRow.setPadding(0,dp(8),0,0);
+        addChip(photoRow,choicePill("Change photo",v->pickSharePhoto()));addChip(photoRow,choicePill("Reset",v->{shareFrame.reset();shareRedraw.run();}));
+        addChip(photoRow,choicePill("Remove",v->{sharePhoto=null;shareFrame.reset();if(shareTheme==ShareCard.Theme.PHOTO)shareTheme=ShareCard.Theme.NIGHT;shareRestyle.run();shareRedraw.run();}));
+        backgroundTray.addView(strip(photoRow));
+
+        LinearLayout statsTray=column();
         List<ShareCard.Stat> available=ShareCard.allStats(run,analysis);String highlightLine=ShareCard.highlight(run,analysis);
         shareStats.clear();for(ShareCard.Stat st:ShareCard.stats(run,analysis))shareStats.add(st.label);shareHighlight=true;
-        smallTitle(box,"STATS");gap(box,4);TextView statsCount=text("",11,MUTED);box.addView(statsCount);gap(box,8);
-        ArrayList<TextView> statPills=new ArrayList<>();LinearLayout statRow=null;
-        for(int i=0;i<available.size();i++){
-            if(i%3==0){statRow=row();box.addView(statRow);if(i>0)((LinearLayout.LayoutParams)statRow.getLayoutParams()).topMargin=dp(6);}
-            ShareCard.Stat st=available.get(i);
+        TextView statsCount=text("",11,MUTED);statsCount.setPadding(0,0,0,dp(8));statsTray.addView(statsCount);
+        LinearLayout statChips=row();ArrayList<TextView> statPills=new ArrayList<>();
+        for(ShareCard.Stat st:available){
             TextView t=choicePill(st.label.charAt(0)+st.label.substring(1).toLowerCase(Locale.ROOT),v->{
                 if(shareStats.contains(st.label))shareStats.remove(st.label);
                 else if(shareStats.size()>=ShareCard.MAX_STATS){Toast.makeText(this,"Up to "+ShareCard.MAX_STATS+" stats fit on a card",Toast.LENGTH_SHORT).show();return;}
                 else shareStats.add(st.label);
                 shareRestyle.run();shareRedraw.run();});
-            statPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);statRow.addView(t,lp);
+            statPills.add(t);addChip(statChips,t);
         }
-        if(statRow!=null)for(int pad=available.size()%3;pad>0&&pad<3;pad++){View filler=new View(this);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,1,1);lp.rightMargin=dp(6);statRow.addView(filler,lp);}
-        TextView highlightPill=null;
-        if(highlightLine!=null){gap(box,10);highlightPill=choicePill("Highlight: "+highlightLine,v->{shareHighlight=!shareHighlight;shareRestyle.run();shareRedraw.run();});highlightPill.setSingleLine(true);highlightPill.setEllipsize(android.text.TextUtils.TruncateAt.END);box.addView(highlightPill,new LinearLayout.LayoutParams(-1,-2));}
-        TextView highlightToggle=highlightPill;
-        gap(box,18);
+        statsTray.addView(strip(statChips));
+        TextView highlightToggle=null;
+        if(highlightLine!=null){highlightToggle=choicePill("Highlight: "+highlightLine,v->{shareHighlight=!shareHighlight;shareRestyle.run();shareRedraw.run();});highlightToggle.setSingleLine(true);highlightToggle.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);statsTray.addView(highlightToggle,lp);}
+        TextView highlightPill=highlightToggle;
 
-        smallTitle(box,"YOUR TEXT");gap(box,8);
-        EditText caption=new EditText(this);caption.setHint("Add text…");caption.setText(shareCaption.text);caption.setTextColor(TEXT);caption.setHintTextColor(MUTED);caption.setBackground(shape(CARD,14));caption.setPadding(dp(14),dp(12),dp(14),dp(12));caption.setMinLines(1);caption.setMaxLines(4);
+        LinearLayout textTray=column();
+        EditText caption=new EditText(this);caption.setHint("Add text to your card…");caption.setText(shareCaption.text);caption.setTextColor(TEXT);caption.setHintTextColor(MUTED);caption.setTextSize(15);caption.setBackground(shape(CARD,14));caption.setPadding(dp(14),dp(10),dp(14),dp(10));caption.setMaxLines(3);
         caption.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        box.addView(caption,new LinearLayout.LayoutParams(-1,-2));gap(box,10);
-        LinearLayout textControls=column();box.addView(textControls);
-        HorizontalScrollView fontScroll=new HorizontalScrollView(this);fontScroll.setHorizontalScrollBarEnabled(false);LinearLayout fonts=row();fontScroll.addView(fonts);ArrayList<TextView> fontPills=new ArrayList<>();
-        for(ShareCard.Caption.Font f:ShareCard.Caption.Font.values()){TextView t=choicePill(f.label,v->{shareCaption.font=f;shareRestyle.run();shareRedraw.run();});t.setTypeface(Typeface.create(f.family,f.style));fontPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(6);fonts.addView(t,lp);}
-        textControls.addView(fontScroll);gap(textControls,10);
-        LinearLayout colours=row();ArrayList<View> swatches=new ArrayList<>();
-        for(int colour:CAPTION_COLOURS){View sw=new View(this);sw.setContentDescription("Text colour");sw.setOnClickListener(v->{shareCaption.color=colour;shareRestyle.run();shareRedraw.run();});swatches.add(sw);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(32),dp(32));lp.rightMargin=dp(10);colours.addView(sw,lp);}
-        textControls.addView(colours);gap(textControls,10);
-        LinearLayout backdrops=row();ArrayList<TextView> backdropPills=new ArrayList<>();
-        for(ShareCard.Caption.Backdrop b:ShareCard.Caption.Backdrop.values()){TextView t=choicePill(b.label,v->{shareCaption.backdrop=b;shareRestyle.run();shareRedraw.run();});backdropPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);backdrops.addView(t,lp);}
-        textControls.addView(backdrops);gap(textControls,10);
-        LinearLayout aligns=row();ArrayList<TextView> alignPills=new ArrayList<>();
+        textTray.addView(caption,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout textControls=column();textTray.addView(textControls);
+        LinearLayout fonts=row();fonts.setPadding(0,dp(8),0,0);ArrayList<TextView> fontPills=new ArrayList<>();
+        for(ShareCard.Caption.Font f:ShareCard.Caption.Font.values()){TextView t=choicePill(f.label,v->{shareCaption.font=f;shareRestyle.run();shareRedraw.run();});t.setTypeface(Typeface.create(f.family,f.style));fontPills.add(t);addChip(fonts,t);}
+        textControls.addView(strip(fonts));
+        // Colours, then backdrop and alignment, on one scrolling row.
+        LinearLayout look=row();look.setGravity(Gravity.CENTER_VERTICAL);look.setPadding(0,dp(8),0,0);ArrayList<View> swatches=new ArrayList<>();
+        for(int colour:CAPTION_COLOURS){View sw=new View(this);sw.setContentDescription("Text colour");sw.setOnClickListener(v->{shareCaption.color=colour;shareRestyle.run();shareRedraw.run();});swatches.add(sw);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(30),dp(30));lp.rightMargin=dp(8);look.addView(sw,lp);}
+        View sep=new View(this);sep.setBackgroundColor(LINE);LinearLayout.LayoutParams sepLp=new LinearLayout.LayoutParams(dp(1),dp(24));sepLp.setMargins(dp(4),0,dp(10),0);look.addView(sep,sepLp);
+        ArrayList<TextView> backdropPills=new ArrayList<>();
+        for(ShareCard.Caption.Backdrop bd:ShareCard.Caption.Backdrop.values()){TextView t=choicePill(bd.label,v->{shareCaption.backdrop=bd;shareRestyle.run();shareRedraw.run();});backdropPills.add(t);addChip(look,t);}
+        View sep2=new View(this);sep2.setBackgroundColor(LINE);look.addView(sep2,new LinearLayout.LayoutParams(sepLp));
         android.text.Layout.Alignment[] alignValues={android.text.Layout.Alignment.ALIGN_NORMAL,android.text.Layout.Alignment.ALIGN_CENTER,android.text.Layout.Alignment.ALIGN_OPPOSITE};String[] alignLabels={"Left","Centre","Right"};
-        for(int i=0;i<3;i++){android.text.Layout.Alignment al=alignValues[i];TextView t=choicePill(alignLabels[i],v->{shareCaption.align=al;shareRestyle.run();shareRedraw.run();});alignPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);aligns.addView(t,lp);}
-        textControls.addView(aligns);gap(textControls,10);
-        LinearLayout sizeRow=row();sizeRow.setGravity(Gravity.CENTER_VERTICAL);sizeRow.addView(text("Size",13,MUTED));
+        ArrayList<TextView> alignPills=new ArrayList<>();
+        for(int i=0;i<3;i++){android.text.Layout.Alignment al=alignValues[i];TextView t=choicePill(alignLabels[i],v->{shareCaption.align=al;shareRestyle.run();shareRedraw.run();});alignPills.add(t);addChip(look,t);}
+        textControls.addView(strip(look));
+        LinearLayout sizeRow=row();sizeRow.setGravity(Gravity.CENTER_VERTICAL);sizeRow.setPadding(0,dp(6),0,0);sizeRow.addView(text("Size",12,MUTED));
         SeekBar size=new SeekBar(this);size.setMax(100);size.setProgress(Math.round((shareCaption.size-0.5f)/2f*100));size.setContentDescription("Text size");
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar bar,int progress,boolean user){if(user){shareCaption.size=0.5f+progress/100f*2f;shareRedraw.run();}}
             public void onStartTrackingTouch(SeekBar bar){} public void onStopTrackingTouch(SeekBar bar){}});
         weighted(sizeRow,size);textControls.addView(sizeRow);
 
+        View[] trayViews={shapeTray,backgroundTray,statsTray,textTray};
+        for(View tv:trayViews)trays.addView(tv,new FrameLayout.LayoutParams(-1,-2));
+
+        // Tabs.
+        LinearLayout tabs=row();tabs.setBackgroundColor(CARD);tabs.setPadding(dp(8),dp(4),dp(8),dp(4));
+        String[] tabNames={"Shape","Background","Stats","Text"};ArrayList<TextView> tabViews=new ArrayList<>();int[] activeTab={0};
+        for(int i=0;i<tabNames.length;i++){int index=i;TextView t=bold(tabNames[i],13,MUTED);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setOnClickListener(v->{activeTab[0]=index;shareRestyle.run();});tabViews.add(t);weighted(tabs,t);}
+        screenRoot.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
+
         shareRestyle=()->{
+            for(int i=0;i<trayViews.length;i++)trayViews[i].setVisibility(i==activeTab[0]?View.VISIBLE:View.GONE);
+            for(int i=0;i<tabViews.size();i++){boolean on=i==activeTab[0];tabViews.get(i).setTextColor(on?LIME:MUTED);tabViews.get(i).setBackground(on?shape(0xff263c2c,12):null);}
             for(int i=0;i<formatPills.size();i++)styleChoice(formatPills.get(i),ShareCard.Format.values()[i]==shareFormat);
             for(int i=0;i<themePills.size();i++)styleChoice(themePills.get(i),ShareCard.Theme.values()[i]==shareTheme);
             photoRow.setVisibility(sharePhoto!=null?View.VISIBLE:View.GONE);
             for(int i=0;i<statPills.size();i++)styleChoice(statPills.get(i),shareStats.contains(available.get(i).label));
-            statsCount.setText(shareStats.size()+" of up to "+ShareCard.MAX_STATS+" shown · tap to add or remove");
-            if(highlightToggle!=null)styleChoice(highlightToggle,shareHighlight);
+            statsCount.setText(shareStats.size()+" of "+ShareCard.MAX_STATS+" shown · tap to add or remove");
+            if(highlightPill!=null)styleChoice(highlightPill,shareHighlight);
             for(int i=0;i<fontPills.size();i++)styleChoice(fontPills.get(i),ShareCard.Caption.Font.values()[i]==shareCaption.font);
             for(int i=0;i<backdropPills.size();i++)styleChoice(backdropPills.get(i),ShareCard.Caption.Backdrop.values()[i]==shareCaption.backdrop);
             for(int i=0;i<alignPills.size();i++)styleChoice(alignPills.get(i),alignValues[i]==shareCaption.align);
             for(int i=0;i<swatches.size();i++){GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(CAPTION_COLOURS[i]);d.setStroke(dp(CAPTION_COLOURS[i]==shareCaption.color?3:1),CAPTION_COLOURS[i]==shareCaption.color?LIME:LINE);swatches.get(i).setBackground(d);}
             boolean hasText=!shareCaption.isEmpty(),framing=shareTheme==ShareCard.Theme.PHOTO&&sharePhoto!=null;textControls.setVisibility(hasText?View.VISIBLE:View.GONE);
-            dragHint.setText(framing?(hasText?"Drag your text to move it. Drag, pinch and twist anywhere else to place the photo.":"Drag, pinch and twist the preview to place your photo."):"Drag on the preview to move your text.");
-            dragHint.setVisibility(hasText||framing?View.VISIBLE:View.GONE);
+            dragHint.setText(framing?(hasText?"Drag text to move it · drag, pinch or twist the photo":"Drag, pinch or twist to place your photo"):"Drag your text to move it");
+            dragHint.setVisibility(hasText||framing?View.VISIBLE:View.INVISIBLE);
         };
         caption.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence t,int a,int b,int c){} public void onTextChanged(CharSequence t,int a,int b,int c){}
@@ -682,29 +708,32 @@ public class MainActivity extends Activity implements LocationListener {
             });});
         };
         shareRedraw.run();
-        ScrollView scroll=new ScrollView(this);scroll.addView(box);
-        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Share your run").setView(scroll)
-            .setPositiveButton("Share  ↗",null).setNegativeButton("Close",null);
-        if(Build.VERSION.SDK_INT>=29)builder.setNeutralButton("Save to Photos",null);
-        AlertDialog dialog=builder.create();
-        dialog.setOnShowListener(d->{
-            dialog.getButton(-1).setOnClickListener(v->{Bitmap b=shareBitmap;if(b==null)return;background.execute(()->{try{
-                java.io.File dir=new java.io.File(getCacheDir(),"exports");if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException();
-                java.io.File file=new java.io.File(dir,"runzone-"+id+"-"+shareFormat.name().toLowerCase(Locale.ROOT)+".png");
-                try(java.io.OutputStream out=new java.io.FileOutputStream(file)){b.compress(Bitmap.CompressFormat.PNG,100,out);}
-                Uri uri=new Uri.Builder().scheme("content").authority(getPackageName()+".exports").appendPath(file.getName()).build();
-                runOnUiThread(()->{Intent send=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);send.setClipData(ClipData.newRawUri("Run",uri));startActivity(Intent.createChooser(send,"Share your run"));});
-            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Couldn't prepare the image",Toast.LENGTH_LONG).show());}});});
-            if(Build.VERSION.SDK_INT>=29)dialog.getButton(-3).setOnClickListener(v->{Bitmap b=shareBitmap;if(b==null)return;background.execute(()->{
-                android.content.ContentValues values=new android.content.ContentValues();
-                values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"runzone-"+id+"-"+shareFormat.name().toLowerCase(Locale.ROOT)+".png");
-                values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");
-                values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,android.os.Environment.DIRECTORY_PICTURES+"/RunZone");
-                Uri uri=getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
-                boolean ok=false;if(uri!=null)try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){ok=out!=null&&b.compress(Bitmap.CompressFormat.PNG,100,out);}catch(Exception ignored){}
-                boolean saved=ok;runOnUiThread(()->Toast.makeText(this,saved?"Saved to Pictures/RunZone":"Couldn't save the image",Toast.LENGTH_LONG).show());
-            });});
-        });
+
+        send.setOnClickListener(v->{Bitmap bm=shareBitmap;if(bm==null)return;background.execute(()->{try{
+            java.io.File dir=new java.io.File(getCacheDir(),"exports");if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException();
+            java.io.File file=new java.io.File(dir,"runzone-"+id+"-"+shareFormat.name().toLowerCase(Locale.ROOT)+".png");
+            try(java.io.OutputStream out=new java.io.FileOutputStream(file)){bm.compress(Bitmap.CompressFormat.PNG,100,out);}
+            Uri uri=new Uri.Builder().scheme("content").authority(getPackageName()+".exports").appendPath(file.getName()).build();
+            runOnUiThread(()->{Intent sendIntent=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);sendIntent.setClipData(ClipData.newRawUri("Run",uri));startActivity(Intent.createChooser(sendIntent,"Share your run"));});
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Couldn't prepare the image",Toast.LENGTH_LONG).show());}});});
+        if(save!=null)save.setOnClickListener(v->{Bitmap bm=shareBitmap;if(bm==null)return;background.execute(()->{
+            android.content.ContentValues values=new android.content.ContentValues();
+            values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"runzone-"+id+"-"+shareFormat.name().toLowerCase(Locale.ROOT)+".png");
+            values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");
+            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,android.os.Environment.DIRECTORY_PICTURES+"/RunZone");
+            Uri uri=getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+            boolean ok=false;if(uri!=null)try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){ok=out!=null&&bm.compress(Bitmap.CompressFormat.PNG,100,out);}catch(Exception ignored){}
+            boolean saved=ok;runOnUiThread(()->Toast.makeText(this,saved?"Saved to Pictures/RunZone":"Couldn't save the image",Toast.LENGTH_LONG).show());
+        });});
+        // Keep the top bar and tabs clear of the status bar, navigation bar and keyboard.
+        screenRoot.setOnApplyWindowInsetsListener((v,insets)->{
+            int top,bottom;
+            if(Build.VERSION.SDK_INT>=30){android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),ime=insets.getInsets(WindowInsets.Type.ime());top=bars.top;bottom=Math.max(bars.bottom,ime.bottom);}
+            else{top=insets.getSystemWindowInsetTop();bottom=insets.getSystemWindowInsetBottom();}
+            v.setPadding(0,top,0,bottom);return insets;});
+        dialog.setContentView(screenRoot);
+        Window window=dialog.getWindow();
+        if(window!=null){window.setLayout(-1,-1);window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));window.setStatusBarColor(BG);window.setNavigationBarColor(CARD);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}
         dialog.setOnDismissListener(d->{shareRedraw=null;shareRestyle=null;sharePhoto=null;shareBitmap=null;shareCaption=new ShareCard.Caption();shareFrame.reset();if(shareTheme==ShareCard.Theme.PHOTO)shareTheme=ShareCard.Theme.NIGHT;});
         dialog.show();
     }
