@@ -96,6 +96,9 @@ public class ScreenshotTest {
             pp.setShader(new android.graphics.LinearGradient(0,0,900,1400,0xff3a7bd5,0xffe8a87c,android.graphics.Shader.TileMode.CLAMP));pc.drawRect(0,0,900,1400,pp);
             ShareCard.Caption caption=new ShareCard.Caption();caption.text="Sunday long run\nfelt amazing";caption.backdrop=ShareCard.Caption.Backdrop.BOX;caption.color=0xffff2d87;caption.y=0.35f;
             for(ShareCard.Format f:ShareCard.Format.values())save("7-photo-"+f.name().toLowerCase(),ShareCard.render(run,analysis,f,ShareCard.Theme.PHOTO,photo,caption));
+            ShareCard.PhotoFrame frame=new ShareCard.PhotoFrame();frame.zoom=1.6f;frame.rotation=12;frame.dx=-0.1f;frame.dy=0.05f;
+            save("7-photo-framed",ShareCard.render(run,analysis,ShareCard.Format.POST,ShareCard.Theme.PHOTO,photo,frame,caption));
+            save("8-chosen-stats",ShareCard.render(run,analysis,ShareCard.Format.POST,ShareCard.Theme.NIGHT,null,null,null,java.util.Arrays.asList("PACE","AVG HR","CLIMB"),false));
             call(scenario,"show",String.class,"Settings");settle();
             for(String section:new String[]{"YOUR HEART","DURING A RUN","YOUR DATA","SENSOR & PHONE"})assertTrue("Missing section "+section,hasText(scenario,section));
             capture(scenario,"4-settings",5);
