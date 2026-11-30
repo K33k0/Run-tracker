@@ -1,5 +1,9 @@
 # RunZone changelog
 
+## v1.7.0
+
+- Automatic backups: pick a folder once in Settings → Your data, and RunZone saves a backup there after new runs and HRV checks. One file per day, the last 7 days kept, and they stay put even if the app is uninstalled. "Back up now" is there too.
+
 ## v1.6.0
 
 - New full-screen share editor: the card fills the screen, with Shape, Background, Stats and Text tabs along the bottom.

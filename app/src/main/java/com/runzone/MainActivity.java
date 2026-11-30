@@ -186,6 +186,7 @@ public class MainActivity extends Activity implements LocationListener {
 
         smallTitle(content,"YOUR DATA");gap(content,12);LinearLayout data=card();
         settingRow(data,"Back up runs","Save every run, HRV check and training setting to one file",v->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(Backup.MIME).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"runzone-backup-"+new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date())+".zip"),81));
+        divider(data);settingRow(data,"Automatic backups",AutoBackup.summary(this),v->autoBackupOptions());
         divider(data);settingRow(data,"Restore from backup","Adds missing runs from a backup file. Runs already on this phone are kept.",v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{Backup.MIME,"application/x-zip-compressed","application/octet-stream"}).addCategory(Intent.CATEGORY_OPENABLE),82));
         settingsAccountLabels.clear();CloudAccounts.refreshReadiness(this);
         for(String provider:CloudAccounts.PROVIDERS){divider(data);TextView label=settingRow(data,"Sync to "+CloudAccounts.name(provider),CloudAccounts.summary(this,provider),v->accountOptions(provider));settingsAccountLabels.put(provider,label);}
@@ -740,7 +741,7 @@ public class MainActivity extends Activity implements LocationListener {
     private void confirmDelete(){
         java.io.File file=detailFile;if(file==null)return;
         new AlertDialog.Builder(this).setTitle("Delete this run?").setMessage("It will be removed from this phone and won't sync. Copies already uploaded to Smashrun, Strava or Runalyze stay there. This can't be undone.")
-            .setPositiveButton("Delete",(d,w)->{CloudSync.forget(this,file.getName());if(file.delete()||!file.exists()){detailFile=null;detailRun=null;Toast.makeText(this,"Run deleted",Toast.LENGTH_SHORT).show();show("History");}else Toast.makeText(this,"Couldn't delete the run",Toast.LENGTH_LONG).show();})
+            .setPositiveButton("Delete",(d,w)->{CloudSync.forget(this,file.getName());if(file.delete()||!file.exists()){detailFile=null;detailRun=null;AutoBackup.changed(this);Toast.makeText(this,"Run deleted",Toast.LENGTH_SHORT).show();show("History");}else Toast.makeText(this,"Couldn't delete the run",Toast.LENGTH_LONG).show();})
             .setNegativeButton("Cancel",null).show();
     }
     private void autoPausePace(){
@@ -759,7 +760,16 @@ public class MainActivity extends Activity implements LocationListener {
                 catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn't open that photo",Toast.LENGTH_LONG).show());}});
             return;
         }
+        if(request==84&&result==RESULT_OK&&data!=null&&data.getData()!=null){try{AutoBackup.setFolder(this,data.getData());Toast.makeText(this,"Backing up to "+AutoBackup.folderName(data.getData()),Toast.LENGTH_SHORT).show();}catch(RuntimeException e){Toast.makeText(this,"That folder can't be used for backups. Try another.",Toast.LENGTH_LONG).show();}show(screen);return;}
         if((request==81||request==82)&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri uri=data.getData();if(request==81)writeBackup(uri);else new AlertDialog.Builder(this).setTitle("Restore from backup").setMessage("Missing runs and HRV checks will be added. Runs already on this phone are kept as they are.\n\nAlso restore zones, alerts and other training settings from the backup?").setPositiveButton("Runs and settings",(d,w)->restoreBackup(uri,true)).setNeutralButton("Runs only",(d,w)->restoreBackup(uri,false)).setNegativeButton("Cancel",null).show();return;}if(request==80&&result==RESULT_OK&&data!=null&&data.getData()!=null&&pendingExport!=null){Uri destination=data.getData();java.io.File file=pendingExport;background.execute(()->{try(java.io.InputStream input=new java.io.FileInputStream(file);java.io.OutputStream output=getContentResolver().openOutputStream(destination)){if(output==null)throw new java.io.IOException();byte[] buffer=new byte[8192];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);runOnUiThread(()->Toast.makeText(this,"FIT file saved",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Couldn't save the export. Try another location.",Toast.LENGTH_LONG).show());}});}}
+    private void autoBackupOptions(){
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        if(AutoBackup.folder(this)==null){new AlertDialog.Builder(this).setTitle("Automatic backups").setMessage("Pick a folder, such as Documents or one your cloud storage app syncs. RunZone saves a backup there after new runs, one file per day, keeping the last "+AutoBackup.KEEP+" days.\n\nBackups stay in that folder even if RunZone is uninstalled.").setPositiveButton("Pick folder",(d,w)->startActivityForResult(pick,84)).setNegativeButton("Cancel",null).show();return;}
+        new AlertDialog.Builder(this).setTitle("Automatic backups").setItems(new String[]{"Back up now","Change folder","Turn off"},(d,i)->{
+            if(i==0){background.execute(()->{AutoBackup.run(this);runOnUiThread(()->{Toast.makeText(this,AutoBackup.prefs(this).contains("error")?"Backup failed. Check the folder.":"Backup saved",Toast.LENGTH_SHORT).show();show(screen);});});}
+            else if(i==1)startActivityForResult(pick,84);
+            else{AutoBackup.turnOff(this);show(screen);}}).setNegativeButton("Cancel",null).show();
+    }
     private void writeBackup(Uri uri){
         Toast.makeText(this,"Backing up…",Toast.LENGTH_SHORT).show();
         background.execute(()->{try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new java.io.IOException();int runs=Backup.write(this,out);runOnUiThread(()->Toast.makeText(this,"Backed up "+runs+(runs==1?" run":" runs"),Toast.LENGTH_LONG).show());}

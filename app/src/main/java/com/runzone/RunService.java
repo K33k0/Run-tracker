@@ -59,7 +59,7 @@ public class RunService extends Service implements LocationListener {
         java.io.File dir=new java.io.File(c.getFilesDir(),"runs");if(!dir.exists()&&!dir.mkdirs())return null;
         java.io.File file=new java.io.File(dir,draft.lastModified()+".json");
         if(!draft.renameTo(file))return null;
-        CloudSync.enqueueNew(c,file);
+        CloudSync.enqueueNew(c,file);AutoBackup.changed(c);
         return file;
     }
     static void discardDraft(Context c){java.io.File draft=draftFile(c);if(draft.exists()&&!draft.delete())android.util.Log.w("RunZone","Could not delete run draft");}
@@ -407,7 +407,7 @@ public class RunService extends Service implements LocationListener {
             java.io.File file=new java.io.File(dir,System.currentTimeMillis()+".json");
             writeAtomically(file,snapshot().toString());
             deleteDraft();
-            CloudSync.enqueueNew(this,file);
+            CloudSync.enqueueNew(this,file);AutoBackup.changed(this);
             flushRecovery();
             recoveryFile=file;recoveryUntil=SystemClock.elapsedRealtime()+RECOVERY_MS;
             handler.postDelayed(recoveryDone,RECOVERY_MS+1000);
