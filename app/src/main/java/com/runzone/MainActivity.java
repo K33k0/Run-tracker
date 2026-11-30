@@ -508,6 +508,7 @@ public class MainActivity extends Activity implements LocationListener {
     private ShareCard.Theme shareTheme=ShareCard.Theme.NIGHT;
     private Bitmap shareBitmap,sharePhoto;
     private ShareCard.Caption shareCaption=new ShareCard.Caption();
+    private final ShareCard.PhotoFrame shareFrame=new ShareCard.PhotoFrame();
     private Runnable shareRedraw,shareRestyle;
     private int shareGeneration;
     private static final int[] CAPTION_COLOURS={0xffffffff,0xff111111,0xffc2f970,0xffff2d87,0xff8b83f5,0xffffd23f,0xff5ad1ff};
@@ -547,15 +548,15 @@ public class MainActivity extends Activity implements LocationListener {
         frame.addView(preview,new FrameLayout.LayoutParams(-1,-1));
         int previewHeight=Math.round(getResources().getDisplayMetrics().heightPixels*0.5f);
         box.addView(frame,new LinearLayout.LayoutParams(-1,previewHeight));gap(box,6);
-        TextView dragHint=text("Drag on the preview to move your text.",11,MUTED);dragHint.setGravity(Gravity.CENTER);box.addView(dragHint,new LinearLayout.LayoutParams(-1,-2));gap(box,12);
+        TextView dragHint=text("",11,MUTED);dragHint.setGravity(Gravity.CENTER);box.addView(dragHint,new LinearLayout.LayoutParams(-1,-2));gap(box,12);
 
         LinearLayout formats=row();ArrayList<TextView> formatPills=new ArrayList<>(),themePills=new ArrayList<>();
         HorizontalScrollView themeScroll=new HorizontalScrollView(this);themeScroll.setHorizontalScrollBarEnabled(false);LinearLayout themes=row();themeScroll.addView(themes);
         for(ShareCard.Format f:ShareCard.Format.values()){TextView t=choicePill(f.label,v->{shareFormat=f;shareRestyle.run();shareRedraw.run();});formatPills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(6);formats.addView(t,lp);}
         for(ShareCard.Theme th:ShareCard.Theme.values()){TextView t=choicePill(th==ShareCard.Theme.PHOTO?"Photo  ＋":th.label,v->{if(th==ShareCard.Theme.PHOTO&&sharePhoto==null){pickSharePhoto();return;}shareTheme=th;shareRestyle.run();shareRedraw.run();});t.setMinWidth(dp(76));themePills.add(t);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(6);themes.addView(t,lp);}
         smallTitle(box,"SHAPE");gap(box,8);box.addView(formats);gap(box,14);smallTitle(box,"BACKGROUND");gap(box,8);box.addView(themeScroll);gap(box,8);
-        LinearLayout photoRow=row();TextView changePhoto=choicePill("Choose photo",v->pickSharePhoto()),removePhoto=choicePill("Remove photo",v->{sharePhoto=null;if(shareTheme==ShareCard.Theme.PHOTO)shareTheme=ShareCard.Theme.NIGHT;shareRestyle.run();shareRedraw.run();});
-        LinearLayout.LayoutParams half=new LinearLayout.LayoutParams(0,-2,1);half.rightMargin=dp(6);photoRow.addView(changePhoto,half);photoRow.addView(removePhoto,new LinearLayout.LayoutParams(0,-2,1));box.addView(photoRow);gap(box,18);
+        LinearLayout photoRow=row();TextView changePhoto=choicePill("Change",v->pickSharePhoto()),resetPhoto=choicePill("Reset",v->{shareFrame.reset();shareRedraw.run();}),removePhoto=choicePill("Remove",v->{sharePhoto=null;shareFrame.reset();if(shareTheme==ShareCard.Theme.PHOTO)shareTheme=ShareCard.Theme.NIGHT;shareRestyle.run();shareRedraw.run();});
+        LinearLayout.LayoutParams half=new LinearLayout.LayoutParams(0,-2,1);half.rightMargin=dp(6);photoRow.addView(changePhoto,half);LinearLayout.LayoutParams half2=new LinearLayout.LayoutParams(0,-2,1);half2.rightMargin=dp(6);photoRow.addView(resetPhoto,half2);photoRow.addView(removePhoto,new LinearLayout.LayoutParams(0,-2,1));box.addView(photoRow);gap(box,18);
 
         // Text overlay.
         smallTitle(box,"YOUR TEXT");gap(box,8);
@@ -591,27 +592,64 @@ public class MainActivity extends Activity implements LocationListener {
             for(int i=0;i<backdropPills.size();i++)styleChoice(backdropPills.get(i),ShareCard.Caption.Backdrop.values()[i]==shareCaption.backdrop);
             for(int i=0;i<alignPills.size();i++)styleChoice(alignPills.get(i),alignValues[i]==shareCaption.align);
             for(int i=0;i<swatches.size();i++){GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(CAPTION_COLOURS[i]);d.setStroke(dp(CAPTION_COLOURS[i]==shareCaption.color?3:1),CAPTION_COLOURS[i]==shareCaption.color?LIME:LINE);swatches.get(i).setBackground(d);}
-            boolean hasText=!shareCaption.isEmpty();textControls.setVisibility(hasText?View.VISIBLE:View.GONE);dragHint.setVisibility(hasText?View.VISIBLE:View.GONE);
+            boolean hasText=!shareCaption.isEmpty(),framing=shareTheme==ShareCard.Theme.PHOTO&&sharePhoto!=null;textControls.setVisibility(hasText?View.VISIBLE:View.GONE);
+            dragHint.setText(framing?(hasText?"Drag your text to move it. Drag, pinch and twist anywhere else to place the photo.":"Drag, pinch and twist the preview to place your photo."):"Drag on the preview to move your text.");
+            dragHint.setVisibility(hasText||framing?View.VISIBLE:View.GONE);
         };
         caption.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence t,int a,int b,int c){} public void onTextChanged(CharSequence t,int a,int b,int c){}
             public void afterTextChanged(android.text.Editable e){shareCaption.text=e.toString();shareRestyle.run();shareRedraw.run();}});
         // Drag the text around the preview.
+        // Touch the text to drag it. Elsewhere, on a photo card: one finger moves the photo, two fingers zoom and rotate it.
+        boolean[] movingText={false};float[] last=new float[6];// x, y of one finger, or midpoint x, y, distance, angle of two
         preview.setOnTouchListener((v,e)->{
-            if(shareCaption.isEmpty()||preview.getDrawable()==null)return false;
+            if(preview.getDrawable()==null)return false;
             Matrix inverse=new Matrix();if(!preview.getImageMatrix().invert(inverse))return false;
-            float[] pt={e.getX()-preview.getPaddingLeft(),e.getY()-preview.getPaddingTop()};inverse.mapPoints(pt);
-            shareCaption.x=Math.max(0f,Math.min(1f,pt[0]/shareFormat.width));shareCaption.y=Math.max(0f,Math.min(1f,pt[1]/shareFormat.height));
-            if(e.getAction()==MotionEvent.ACTION_DOWN)v.getParent().requestDisallowInterceptTouchEvent(true);
-            shareRedraw.run();return true;
+            int n=Math.min(2,e.getPointerCount());float[] pts=new float[n*2];
+            for(int i=0;i<n;i++){pts[i*2]=e.getX(i)-preview.getPaddingLeft();pts[i*2+1]=e.getY(i)-preview.getPaddingTop();}
+            inverse.mapPoints(pts);
+            int w=shareFormat.width,h=shareFormat.height;boolean framing=shareTheme==ShareCard.Theme.PHOTO&&sharePhoto!=null;
+            float mx=n==2?(pts[0]+pts[2])/2:pts[0],my=n==2?(pts[1]+pts[3])/2:pts[1];
+            float dist=n==2?(float)Math.hypot(pts[2]-pts[0],pts[3]-pts[1]):0,angle=n==2?(float)Math.toDegrees(Math.atan2(pts[3]-pts[1],pts[2]-pts[0])):0;
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:{
+                    RectF hit=shareCaption.isEmpty()?null:ShareCard.captionBounds(shareCaption,w,h);if(hit!=null)hit.inset(-60,-60);
+                    movingText[0]=hit!=null&&(hit.contains(mx,my)||!framing);
+                    if(!movingText[0]&&!framing)return false;
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    if(movingText[0]){RectF at=ShareCard.captionBounds(shareCaption,w,h);shareCaption.x=at.centerX()/w;shareCaption.y=at.centerY()/h;}
+                    last[0]=mx;last[1]=my;return true;}
+                case MotionEvent.ACTION_POINTER_DOWN:case MotionEvent.ACTION_POINTER_UP:{
+                    if(movingText[0])return true;
+                    // Restart the gesture from the fingers that remain.
+                    if(e.getActionMasked()==MotionEvent.ACTION_POINTER_UP&&e.getPointerCount()==2){int keep=e.getActionIndex()==0?1:0;float[] k={e.getX(keep)-preview.getPaddingLeft(),e.getY(keep)-preview.getPaddingTop()};inverse.mapPoints(k);last[0]=k[0];last[1]=k[1];last[4]=0;return true;}
+                    last[0]=mx;last[1]=my;last[2]=dist;last[3]=angle;last[4]=n==2?1:0;return true;}
+                case MotionEvent.ACTION_MOVE:{
+                    if(movingText[0]){shareCaption.x=Math.max(0f,Math.min(1f,shareCaption.x+(mx-last[0])/w));shareCaption.y=Math.max(0f,Math.min(1f,shareCaption.y+(my-last[1])/h));}
+                    else{
+                        shareFrame.dx+=(mx-last[0])/w;shareFrame.dy+=(my-last[1])/h;
+                        if(n==2&&last[4]==1&&last[2]>1){
+                            float k=dist/last[2],nz=Math.max(0.5f,Math.min(6f,shareFrame.zoom*k));k=nz/shareFrame.zoom;
+                            float da=angle-last[3];
+                            // Zoom and rotate around the fingers, not the photo's centre.
+                            float ox=w/2f+shareFrame.dx*w-mx,oy=h/2f+shareFrame.dy*h-my;double r=Math.toRadians(da);
+                            float nx=(float)(ox*Math.cos(r)-oy*Math.sin(r))*k,ny=(float)(ox*Math.sin(r)+oy*Math.cos(r))*k;
+                            shareFrame.dx=(mx+nx-w/2f)/w;shareFrame.dy=(my+ny-h/2f)/h;
+                            shareFrame.zoom=nz;shareFrame.rotation=(shareFrame.rotation+da)%360;
+                        }
+                        last[2]=dist;last[3]=angle;last[4]=n==2?1:0;
+                    }
+                    last[0]=mx;last[1]=my;shareRedraw.run();return true;}
+                default:return true;
+            }
         });
         shareRestyle.run();
         boolean[] rendering={false},again={false};
         shareRedraw=()->{
             if(rendering[0]){again[0]=true;return;}
             rendering[0]=true;int generation=++shareGeneration;
-            ShareCard.Format f=shareFormat;ShareCard.Theme th=shareTheme;Bitmap photo=sharePhoto;ShareCard.Caption cap=shareCaption.copy();
-            background.execute(()->{Bitmap b=ShareCard.render(run,analysis,f,th,photo,cap);handler.post(()->{
+            ShareCard.Format f=shareFormat;ShareCard.Theme th=shareTheme;Bitmap photo=sharePhoto;ShareCard.Caption cap=shareCaption.copy();ShareCard.PhotoFrame pf=shareFrame.copy();
+            background.execute(()->{Bitmap b=ShareCard.render(run,analysis,f,th,photo,pf,cap);handler.post(()->{
                 rendering[0]=false;
                 if(generation==shareGeneration){Bitmap old=shareBitmap;shareBitmap=b;preview.setImageBitmap(b);if(old!=null&&old!=b)old.recycle();}else b.recycle();
                 if(again[0]){again[0]=false;shareRedraw.run();}
@@ -641,7 +679,7 @@ public class MainActivity extends Activity implements LocationListener {
                 boolean saved=ok;runOnUiThread(()->Toast.makeText(this,saved?"Saved to Pictures/RunZone":"Couldn't save the image",Toast.LENGTH_LONG).show());
             });});
         });
-        dialog.setOnDismissListener(d->{shareRedraw=null;shareRestyle=null;sharePhoto=null;shareBitmap=null;shareCaption=new ShareCard.Caption();if(shareTheme==ShareCard.Theme.PHOTO)shareTheme=ShareCard.Theme.NIGHT;});
+        dialog.setOnDismissListener(d->{shareRedraw=null;shareRestyle=null;sharePhoto=null;shareBitmap=null;shareCaption=new ShareCard.Caption();shareFrame.reset();if(shareTheme==ShareCard.Theme.PHOTO)shareTheme=ShareCard.Theme.NIGHT;});
         dialog.show();
     }
     private void confirmDelete(){
@@ -662,7 +700,7 @@ public class MainActivity extends Activity implements LocationListener {
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==83){
             if(result!=RESULT_OK||data==null||data.getData()==null||shareRedraw==null)return;Uri uri=data.getData();
-            background.execute(()->{try{Bitmap photo=loadSharePhoto(uri);runOnUiThread(()->{if(shareRedraw==null)return;sharePhoto=photo;shareTheme=ShareCard.Theme.PHOTO;shareRestyle.run();shareRedraw.run();});}
+            background.execute(()->{try{Bitmap photo=loadSharePhoto(uri);runOnUiThread(()->{if(shareRedraw==null)return;sharePhoto=photo;shareFrame.reset();shareTheme=ShareCard.Theme.PHOTO;shareRestyle.run();shareRedraw.run();});}
                 catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn't open that photo",Toast.LENGTH_LONG).show());}});
             return;
         }

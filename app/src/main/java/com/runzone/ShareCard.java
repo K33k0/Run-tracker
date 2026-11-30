@@ -43,6 +43,12 @@ public final class ShareCard {
         public boolean isEmpty(){return text==null||text.trim().isEmpty();}
         public Caption copy(){Caption c=new Caption();c.text=text;c.font=font;c.backdrop=backdrop;c.color=color;c.align=align;c.size=size;c.x=x;c.y=y;return c;}
     }
+    /** How the photo sits on the card: offset of its centre (fraction of card width and height), zoom over a cover fit, and rotation in degrees. */
+    public static final class PhotoFrame {
+        public float dx,dy,zoom=1f,rotation;
+        public PhotoFrame copy(){PhotoFrame f=new PhotoFrame();f.dx=dx;f.dy=dy;f.zoom=zoom;f.rotation=rotation;return f;}
+        public void reset(){dx=dy=rotation=0;zoom=1f;}
+    }
     private ShareCard(){}
 
     /** The headline numbers, then the most interesting analysis figures this run has data for. */
@@ -91,7 +97,9 @@ public final class ShareCard {
     public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme){return render(run,a,format,theme,null,null);}
 
     /** Renders the card. {@code photo} is used only by the Photo theme; {@code caption} may be null. */
-    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,Caption caption){
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,Caption caption){return render(run,a,format,theme,photo,null,caption);}
+
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,PhotoFrame frame,Caption caption){
         int w=format.width,h=format.height;
         Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bitmap);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);Typeface medium=Typeface.create("sans-serif-medium",Typeface.NORMAL),regular=Typeface.create("sans-serif",Typeface.NORMAL),black=Typeface.create("sans-serif-black",Typeface.NORMAL);
@@ -99,10 +107,11 @@ public final class ShareCard {
         c.drawColor(theme.background);
         boolean onPhoto=theme==Theme.PHOTO&&photo!=null&&!photo.isRecycled();
         if(onPhoto){
-            // Centre-crop the photo, then darken the top and bottom so the numbers stay readable.
-            float scale=Math.max(w/(float)photo.getWidth(),h/(float)photo.getHeight());
-            float pw=photo.getWidth()*scale,ph=photo.getHeight()*scale;
-            c.drawBitmap(photo,null,new RectF((w-pw)/2,(h-ph)/2,(w+pw)/2,(h+ph)/2),p);
+            // Fit the photo to cover the card, apply the person's move, zoom and rotation, then darken the top and bottom so the numbers stay readable.
+            if(frame==null)frame=new PhotoFrame();
+            float scale=Math.max(w/(float)photo.getWidth(),h/(float)photo.getHeight())*frame.zoom;
+            Matrix pm=new Matrix();pm.postTranslate(-photo.getWidth()/2f,-photo.getHeight()/2f);pm.postScale(scale,scale);pm.postRotate(frame.rotation);pm.postTranslate(w/2f+frame.dx*w,h/2f+frame.dy*h);
+            c.drawBitmap(photo,pm,p);
             p.setShader(new LinearGradient(0,0,0,h,new int[]{0x99000000,0x00000000,0x00000000,0xb3000000},new float[]{0f,0.28f,0.5f,1f},Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
             p.setShadowLayer(10,0,2,0x80000000);
         }else{
@@ -187,12 +196,17 @@ public final class ShareCard {
         return StaticLayout.Builder.obtain(text,0,text.length(),tp,width).setAlignment(caption.align).setLineSpacing(0,1.08f).setIncludePad(false).build();
     }
 
+    /** The caption's text area on a card of this size, after it is kept on the card. Used to tell when the text is touched. */
+    public static RectF captionBounds(Caption caption,int w,int h){
+        StaticLayout layout=captionLayout(caption,w);float pad=captionPad(caption);
+        float left=Math.max(pad,Math.min(w-pad-layout.getWidth(),caption.x*w-layout.getWidth()/2f)),top=Math.max(pad,Math.min(h-pad-layout.getHeight(),caption.y*h-layout.getHeight()/2f));
+        return new RectF(left,top,left+layout.getWidth(),top+layout.getHeight());
+    }
+
     private static void drawCaption(Canvas c,Caption caption,int w,int h){
         StaticLayout layout=captionLayout(caption,w);
         float pad=captionPad(caption);
-        float left=caption.x*w-layout.getWidth()/2f,top=caption.y*h-layout.getHeight()/2f;
-        // Keep the whole caption on the card.
-        left=Math.max(pad,Math.min(w-pad-layout.getWidth(),left));top=Math.max(pad,Math.min(h-pad-layout.getHeight(),top));
+        RectF at=captionBounds(caption,w,h);float left=at.left,top=at.top;
         TextPaint tp=layout.getPaint();
         int lum=(int)(0.299*Color.red(caption.color)+0.587*Color.green(caption.color)+0.114*Color.blue(caption.color));
         if(caption.backdrop==Caption.Backdrop.BOX||caption.backdrop==Caption.Backdrop.SOFT){
