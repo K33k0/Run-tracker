@@ -39,7 +39,7 @@ public class MainActivity extends Activity implements LocationListener {
     private final Runnable refresh=new Runnable(){ public void run(){render();handler.postDelayed(this,1000);}};
 
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);ensureZones();locations=getSystemService(LocationManager.class);
+        super.onCreate(state);Units.load(this);ensureZones();locations=getSystemService(LocationManager.class);
         if(state!=null){
             checkedOpeningPermissions=state.getBoolean("checkedOpeningPermissions");
             permissionRequestPending=state.getBoolean("permissionRequestPending");
@@ -62,7 +62,9 @@ public class MainActivity extends Activity implements LocationListener {
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     private void gap(LinearLayout parent,int height){parent.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
     private void weighted(LinearLayout parent,View view){parent.addView(view,new LinearLayout.LayoutParams(0,-2,1));}
-    private TextView pill(String title,int color,int foreground,View.OnClickListener listener){TextView t=bold(title,14,foreground);t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(12),dp(16),dp(12));t.setBackground(shape(color,14));t.setOnClickListener(listener);t.setMinHeight(dp(48));return t;}
+    private TextView pill(String title,int color,int foreground,View.OnClickListener listener){TextView t=bold(title,14,foreground);t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(12),dp(16),dp(12));t.setBackground(shape(color,14));t.setOnClickListener(listener);t.setMinHeight(dp(48));asButton(t);return t;}
+    /** Makes TalkBack announce a clickable view as a button. */
+    private static void asButton(View v){v.setAccessibilityDelegate(new View.AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(host,info);info.setClassName(Button.class.getName());}});}
     private void smallTitle(LinearLayout parent,String title){TextView t=bold(title,11,MUTED);t.setLetterSpacing(.13f);parent.addView(t);}
     private LinearLayout card(){LinearLayout c=column();c.setPadding(dp(18),dp(18),dp(18),dp(18));c.setBackground(shape(CARD,22));return c;}
     private void show(String tab){
@@ -105,13 +107,16 @@ public class MainActivity extends Activity implements LocationListener {
         mapCard.addView(attribution,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT));
         int mapHeight=Math.max(270,Math.min(420,Math.round(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density)-700));
         content.addView(mapCard,new LinearLayout.LayoutParams(-1,dp(mapHeight)));gap(content,16);
-        LinearLayout stats=row();stats.setPadding(dp(8),dp(8),dp(8),dp(8));stats.setBackgroundColor(CARD);distance=stat(stats,"DISTANCE","0.00","km");duration=stat(stats,"DURATION","00:00","active time");currentPace=stat(stats,"PACE","—","last 30 s");pace=stat(stats,"AVG PACE","—","min / km");root.addView(stats);
+        LinearLayout stats=row();stats.setPadding(dp(8),dp(8),dp(8),dp(8));stats.setBackgroundColor(CARD);distance=stat(stats,"DISTANCE","0.00",Units.distanceWord());duration=stat(stats,"DURATION","00:00","active time");currentPace=stat(stats,"PACE","—","last 30 s");pace=stat(stats,"AVG PACE","—",Units.paceCaption());root.addView(stats);
         LinearLayout actions=row();actions.setPadding(dp(20),dp(10),dp(20),dp(6));
         start=pill("Start run  →",LIME,BG,v->{RunService s=RunService.current;if(s!=null&&s.running){s.togglePause();render();}else begin();});weighted(actions,start);
         finish=pill("Finish",CARD,TEXT,v->finishSession());LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(dp(100),-2);fp.leftMargin=dp(10);actions.addView(finish,fp);root.addView(actions);
     }
-    private TextView mapControl(String symbol,View.OnClickListener listener){TextView t=pill(symbol,0xf5f8fbf4,0xff294333,listener);t.setTextSize(22);t.setPadding(0,dp(5),0,dp(5));t.setMinHeight(dp(42));return t;}
-    private TextView stat(LinearLayout parent,String title,String value,String unit){LinearLayout c=column();c.setGravity(Gravity.CENTER);TextView label=bold(title,9,MUTED);label.setLetterSpacing(.08f);c.addView(label);gap(c,8);TextView number=bold(value,22,TEXT);c.addView(number);gap(c,5);c.addView(text(unit,10,MUTED));weighted(parent,c);return number;}
+    private TextView mapControl(String symbol,View.OnClickListener listener){TextView t=pill(symbol,0xf5f8fbf4,0xff294333,listener);t.setContentDescription("+".equals(symbol)?"Zoom in":"−".equals(symbol)?"Zoom out":"Fit".equals(symbol)?"Fit route on map":symbol);t.setTextSize(22);t.setPadding(0,dp(5),0,dp(5));t.setMinHeight(dp(42));return t;}
+    private TextView stat(LinearLayout parent,String title,String value,String unit){LinearLayout c=column();c.setGravity(Gravity.CENTER);TextView label=bold(title,9,MUTED);label.setLetterSpacing(.08f);c.addView(label);gap(c,8);TextView number=bold(value,22,TEXT);c.addView(number);gap(c,5);TextView caption=text(unit,10,MUTED);c.addView(caption);weighted(parent,c);
+        c.setFocusable(true);c.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);number.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        c.setAccessibilityDelegate(new View.AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(host,info);String v=number.getText().toString();info.setContentDescription(title.charAt(0)+title.substring(1).toLowerCase(Locale.getDefault())+": "+("—".equals(v)?"no reading":v+" "+caption.getText()));}});
+        return number;}
     private void render(){
         if("Settings".equals(screen)){if(backgroundLabel!=null)backgroundLabel.setText(backgroundSummary());for(Map.Entry<String,TextView> label:settingsAccountLabels.entrySet())label.getValue().setText(CloudAccounts.summary(this,label.getKey()));return;}
         if("Detail".equals(screen)&&detailFile!=null){for(Map.Entry<String,TextView> label:syncLabels.entrySet())label.getValue().setText(CloudSync.status(this,detailFile.getName(),label.getKey()));return;}
@@ -119,13 +124,13 @@ public class MainActivity extends Activity implements LocationListener {
         RunService s=RunService.current;boolean running=s!=null&&s.running;distanceTarget.setText(distanceTargetLabel());
         int low=getSharedPreferences("settings",0).getInt("low",120),high=getSharedPreferences("settings",0).getInt("high",150),bpm=s==null?-1:s.freshBpm();
         int zone=bpm>0?HeartRate.zone(bpm,low,high):0;boolean alert=running&&ZoneCoach.enabled(running,s.paused,s.autoPaused)&&bpm>0&&zone!=0;
-        heart.setText(bpm>0?Integer.toString(bpm):"—");heart.setTextColor(alert?0xffffbc8a:TEXT);target.setText(String.format(Locale.getDefault(),"Zone %d\n%d–%d",getSharedPreferences("settings",0).getInt("profile",2)+1,low,high));zoneTrack.update(bpm,low,high);
+        heart.setText(bpm>0?Integer.toString(bpm):"—");heart.setContentDescription(bpm>0?bpm+" beats per minute":"No heart-rate reading");heart.setTextColor(alert?0xffffbc8a:TEXT);target.setText(String.format(Locale.getDefault(),"Zone %d\n%d–%d",getSharedPreferences("settings",0).getInt("profile",2)+1,low,high));zoneTrack.update(bpm,low,high);
         status.setText(running?(s.paused?(s.autoPaused?"Auto-paused • move faster to resume":"Run paused • take a breath"):bpm<=0?"Waiting for a live heart-rate reading":zone>0?"Above target • ease your pace":zone<0?"Below target • pick up your pace":"In your zone • keep this rhythm"):bpm>0?"Live preview • alerts start when you run":"Connect a sensor to see your live BPM");
         status.setTextColor(alert?0xffffbc8a:bpm>0?LIME:MUTED);sensorLabel.setText(s==null?"No run needed. Just connect and wear your sensor.":s.sensor);
-        long seconds=running?s.elapsed()/1000:0;double meters=running?s.meters:0;distance.setText(String.format(Locale.getDefault(),"%.2f",meters/1000));
+        long seconds=running?s.elapsed()/1000:0;double meters=running?s.meters:0;distance.setText(Units.distance(meters));
         duration.setText(seconds>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60):String.format(Locale.getDefault(),"%02d:%02d",seconds/60,seconds%60));
-        long paceSeconds=meters>=20?Math.round(seconds/(meters/1000)):0;pace.setText(paceSeconds>0?String.format(Locale.getDefault(),"%d:%02d",paceSeconds/60,paceSeconds%60):"—");
-        long now=running?s.currentPace():-1;currentPace.setText(now>0?String.format(Locale.getDefault(),"%d:%02d",now/60,now%60):"—");
+        pace.setText(meters>=20&&seconds>0?Units.pace(seconds/(meters/1000)):"—");
+        long now=running?s.currentPace():-1;currentPace.setText(now>0?Units.pace(now):"—");
         start.setText(running?(s.paused?"Resume run  →":"Pause run  Ⅱ"):"Start run  →");finish.setVisibility(running?View.VISIBLE:View.GONE);
         Location fix=running&&s.lastFix!=null?s.lastFix:previewFix;boolean fresh=fix!=null&&SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos()<30_000_000_000L;
         gpsLabel.setText(running?(s.paused?"PAUSED • LOCATION LIVE":s.gps):fresh?"YOUR LOCATION • LIVE":hasLocation()?"WAITING FOR GPS":"TAP ◎ TO ENABLE LOCATION");
@@ -143,9 +148,26 @@ public class MainActivity extends Activity implements LocationListener {
         }
         if(!backgroundReady()){
             new AlertDialog.Builder(this).setTitle("Check background recording").setMessage(backgroundSummary()+"\n\nFor screen-off runs, allow background usage and set RunZone battery usage to Unrestricted / Don’t optimise. Some phones also have sleeping-app or auto-start settings.")
-                .setPositiveButton("Review settings",(d,w)->backgroundSettings()).setNeutralButton("Start anyway",(d,w)->startRun()).setNegativeButton("Cancel",null).show();return;
+                .setPositiveButton("Review settings",(d,w)->backgroundSettings()).setNeutralButton("Start anyway",(d,w)->startWhenGpsReady()).setNegativeButton("Cancel",null).show();return;
         }
-        startRun();
+        startWhenGpsReady();
+    }
+    static final float GPS_READY_ACCURACY_M=20;
+    private boolean gpsReady(){
+        Location fix=previewFix;
+        return fix!=null&&LocationManager.GPS_PROVIDER.equals(fix.getProvider())&&fix.hasAccuracy()&&fix.getAccuracy()<=GPS_READY_ACCURACY_M
+            &&SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos()<10_000_000_000L;
+    }
+    /** Starts at once with a good GPS fix; otherwise waits for one, so the first stretch of distance isn't lost. */
+    private void startWhenGpsReady(){
+        if(gpsReady()){startRun();return;}
+        startPreview();
+        TextView message=text("Distance and pace are only measured once GPS has found you. Stand still outdoors with a clear view of the sky.",14,MUTED);message.setLineSpacing(dp(3),1);message.setPadding(dp(24),dp(8),dp(24),dp(8));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Waiting for GPS…").setView(message).setPositiveButton("Start anyway",(d,w)->startRun()).setNegativeButton("Cancel",null).create();
+        Runnable[] poll=new Runnable[1];
+        poll[0]=()->{if(!dialog.isShowing())return;if(gpsReady()){dialog.dismiss();Toast.makeText(this,"GPS ready. Run started.",Toast.LENGTH_SHORT).show();startRun();}else{Location f=previewFix;if(f!=null&&f.hasAccuracy())dialog.setTitle(String.format(Locale.getDefault(),"Waiting for GPS… ±%d m",Math.round(f.getAccuracy())));handler.postDelayed(poll[0],1000);}};
+        dialog.setOnDismissListener(d->handler.removeCallbacks(poll[0]));
+        dialog.show();handler.postDelayed(poll[0],1000);
     }
     private void startRun(){
         if(!permissions(true,selected!=null,this::begin))return;Intent intent=new Intent(this,RunService.class).setAction("START");
@@ -157,7 +179,7 @@ public class MainActivity extends Activity implements LocationListener {
             .setNegativeButton("Discard",(d,w)->new AlertDialog.Builder(this).setTitle("Discard this run?").setMessage("This run cannot be recovered afterwards.").setPositiveButton("Discard run",(c,x)->RunService.discardDraft(this)).setNegativeButton("Keep run",(c,x)->offerRecovery()).show()).show();
     }
     private void finishSession(){RunService s=RunService.current;if(s==null||!s.running)return;
-        new AlertDialog.Builder(this).setTitle("Save your run?").setMessage("Your route, distance and active time will be saved. Your heart-rate sensor stays connected.").setPositiveButton("Save run",(d,w)->{if(s.save()){s.finishRun();Toast.makeText(this,"Run saved. Nice work.",Toast.LENGTH_SHORT).show();render();}else Toast.makeText(this,"Couldn't save. Your run is still active; try again.",Toast.LENGTH_LONG).show();}).setNeutralButton("Discard run",(d,w)->new AlertDialog.Builder(this).setTitle("Discard this run?").setMessage("Stop recording without saving? This run cannot be recovered.").setPositiveButton("Discard run",(confirm,which)->{if(s.running){s.discardRun();render();Toast.makeText(this,"Run discarded",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Keep run",null).show()).setNegativeButton("Keep running",null).show();
+        new AlertDialog.Builder(this).setTitle("Save your run?").setMessage("Your route, distance and active time will be saved. Your heart-rate sensor stays connected.").setPositiveButton("Save run",(d,w)->s.saveAndFinish(saved->{if(saved)Toast.makeText(this,"Run saved. Nice work.",Toast.LENGTH_SHORT).show();else Toast.makeText(this,"Couldn't save. Your run is still active; try again.",Toast.LENGTH_LONG).show();render();})).setNeutralButton("Discard run",(d,w)->new AlertDialog.Builder(this).setTitle("Discard this run?").setMessage("Stop recording without saving? This run cannot be recovered.").setPositiveButton("Discard run",(confirm,which)->{if(s.running){s.discardRun();render();Toast.makeText(this,"Run discarded",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Keep run",null).show()).setNegativeButton("Keep running",null).show();
     }
     private void settings(){
         heading("Settings","Make RunZone work for the way you train.");
@@ -173,15 +195,16 @@ public class MainActivity extends Activity implements LocationListener {
 
         smallTitle(content,"DURING A RUN");gap(content,12);LinearLayout run=card();
         toggleRow(run,"BPM-paced zone beeps","Beep at your heart rate while you’re outside your zone. Otherwise you get one alert every 20 seconds.","zoneBeeps",false,enabled->{if(RunService.current!=null)RunService.current.updateZoneBeeps();});
-        divider(run);toggleRow(run,"Announce each kilometre","Vibrate and read out your split time.","kmAlerts",true,null);
+        divider(run);toggleRow(run,Units.imperial()?"Announce each mile":"Announce each kilometre","Vibrate and read out your split time.","kmAlerts",true,null);
         divider(run);String target=distanceTargetLabel().replace("  ›","");settingRow(run,"Distance target",target.startsWith("Set distance")?"No target · get an alert when you reach a distance":target,v->distanceTarget());
+        divider(run);settingRow(run,"Units",Units.imperial()?"Miles · min/mi":"Kilometres · min/km",v->chooseUnits());
         divider(run);settingRow(run,"Test strong vibrations","Try the below-zone, above-zone and distance patterns",v->testHaptics());
         note(run,"Alerts start after 5 seconds outside your target and repeat every 20 seconds, including during auto-pause. Manual pause silences them. Keep media volume up.");
         content.addView(run);gap(content,22);
 
         smallTitle(content,"AUTO-PAUSE");gap(content,12);LinearLayout auto=card();
         toggleRow(auto,"Auto-pause","Pauses after 10 seconds below your threshold pace and resumes after 3 seconds above it. Manual pauses always need a manual resume.","autoPause",false,null);
-        divider(auto);settingRow(auto,"Pause when slower than",paceLabel(preferences.getInt("pausePace",720))+" min/km",v->autoPausePace());
+        divider(auto);settingRow(auto,"Pause when slower than",Units.pace(preferences.getInt("pausePace",720))+" "+Units.paceCaption().replace(" ",""),v->autoPausePace());
         content.addView(auto);gap(content,22);
 
         smallTitle(content,"YOUR DATA");gap(content,12);LinearLayout data=card();
@@ -322,20 +345,31 @@ public class MainActivity extends Activity implements LocationListener {
     }
     private TextView settingRow(LinearLayout parent,String title,String subtitle,View.OnClickListener listener){LinearLayout r=row(),labels=column();labels.addView(bold(title,17,TEXT));gap(labels,6);TextView sub=text(subtitle,12,MUTED);sub.setLineSpacing(dp(3),1);labels.addView(sub);weighted(r,labels);TextView arrow=text("›",27,LIME);arrow.setPadding(dp(12),dp(8),0,dp(8));r.addView(arrow);r.setMinimumHeight(dp(54));r.setOnClickListener(listener);parent.addView(r);return sub;}
     private void historyPage(){
-        heading("Your runs","Every run is a step forward.");java.io.File[] files=new java.io.File(getFilesDir(),"runs").listFiles();int count=0;
-        if(files!=null&&files.length>0){trainingSection();trendsSection();}
-        if(files!=null){Arrays.sort(files,Collections.reverseOrder());for(java.io.File file:files)try{
-            org.json.JSONObject run=new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()),java.nio.charset.StandardCharsets.UTF_8));LinearLayout c=card();smallTitle(c,java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new Date(run.getLong("date"))).toUpperCase(Locale.getDefault()));gap(c,12);
-            c.addView(bold(String.format(Locale.getDefault(),"%.2f km",run.getDouble("meters")/1000),30,TEXT));gap(c,8);long seconds=run.getLong("duration")/1000;c.addView(text(String.format(Locale.getDefault(),"%s  ·  %s",seconds>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60):String.format(Locale.getDefault(),"%d:%02d",seconds/60,seconds%60),java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new Date(run.getLong("date")))),13,MUTED));gap(c,12);c.addView(bold("View run & stats  ›",13,LIME));c.setOnClickListener(v->openRun(file));content.addView(c);gap(content,12);count++;
-        }catch(Exception ignored){}}
-        if(count==0){LinearLayout c=card();c.addView(bold("Your first run starts here.",22,TEXT));gap(c,12);c.addView(text("Finish and save a run to see your progress here.",14,MUTED));gap(c,20);c.addView(pill("Let’s go  →",LIME,BG,v->show("Run")));content.addView(c);}
+        heading("Your runs","Every run is a step forward.");java.io.File[] files=runFiles(getFilesDir());
+        if(files.length>0){trainingSection();trendsSection();}
+        LinearLayout list=column();content.addView(list);
+        if(files.length>0)list.addView(text("Loading your runs…",13,MUTED));
+        final LinearLayout target=content;
+        background.execute(()->{
+            // Parse off the UI thread: run files hold full GPS and heart-rate arrays.
+            ArrayList<Object[]> runs=new ArrayList<>();
+            for(int i=files.length-1;i>=0;i--)try{org.json.JSONObject run=new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(files[i].toPath()),java.nio.charset.StandardCharsets.UTF_8));runs.add(new Object[]{files[i],run.getLong("date"),run.getDouble("meters"),run.getLong("duration")});}catch(Exception ignored){}
+            handler.post(()->{
+                if(!"History".equals(screen)||content!=target)return;
+                list.removeAllViews();
+                for(Object[] r:runs){java.io.File file=(java.io.File)r[0];long date=(Long)r[1];long seconds=(Long)r[3]/1000;
+                    LinearLayout c=card();smallTitle(c,java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new Date(date)).toUpperCase(Locale.getDefault()));gap(c,12);
+                    c.addView(bold(Units.distance((Double)r[2])+" "+Units.distanceUnit(),30,TEXT));gap(c,8);c.addView(text(minutes(seconds)+"  ·  "+java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new Date(date)),13,MUTED));gap(c,12);c.addView(bold("View run & stats  ›",13,LIME));c.setOnClickListener(v->openRun(file));list.addView(c);gap(list,12);}
+                if(runs.isEmpty()){LinearLayout c=card();c.addView(bold("Your first run starts here.",22,TEXT));gap(c,12);c.addView(text("Finish and save a run to see your progress here.",14,MUTED));gap(c,20);c.addView(pill("Let’s go  →",LIME,BG,v->show("Run")));list.addView(c);}
+            });
+        });
     }
     private void openRun(java.io.File file){try{detailRun=RunRecord.read(file);detailFile=file;show("Detail");}catch(Exception e){show("History");Toast.makeText(this,"This recording couldn't be opened.",Toast.LENGTH_LONG).show();}}
     private static String durationLabel(long ms){long s=ms/1000;return s>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",s/3600,(s/60)%60,s%60):String.format(Locale.getDefault(),"%02d:%02d",s/60,s%60);}
     private static String paceLabel(long seconds){return String.format(Locale.getDefault(),"%d:%02d",seconds/60,seconds%60);}
     private void detailPage(){
         RunRecord run=detailRun;heading("Run details",java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.LONG,java.text.DateFormat.SHORT).format(new Date(run.startTime)));
-        LinearLayout summary=card(),first=row(),second=row();stat(first,"DISTANCE",String.format(Locale.getDefault(),"%.2f",run.meters/1000),"km");stat(first,"ACTIVE TIME",durationLabel(run.durationMs),"excludes pauses");stat(first,"AVG PACE",run.meters>0?paceLabel(Math.round(run.durationMs/run.meters)):"—","min / km");summary.addView(first);gap(summary,22);
+        LinearLayout summary=card(),first=row(),second=row();stat(first,"DISTANCE",Units.distance(run.meters),Units.distanceWord());stat(first,"ACTIVE TIME",durationLabel(run.durationMs),"excludes pauses");stat(first,"AVG PACE",run.meters>0?Units.pace(run.durationMs/run.meters):"—",Units.paceCaption());summary.addView(first);gap(summary,22);
         stat(second,"AVG HR",run.averageBpm()>0?Integer.toString(run.averageBpm()):"—","bpm");stat(second,"MAX HR",run.maxBpm()>0?Integer.toString(run.maxBpm()):"—","bpm");stat(second,"ELAPSED",durationLabel(run.elapsedMs),"including pauses");summary.addView(second);content.addView(summary);gap(content,14);
         RunAnalysis analysis=new RunAnalysis(run);LinearLayout story=card();story.addView(bold("How it went",18,TEXT));for(String line:RunSummary.sentences(analysis)){gap(story,10);story.addView(text(line,14,TEXT));}content.addView(story);gap(content,14);content.addView(pill("Share run  ↗",LIME,BG,v->shareRun()));gap(content,22);
         smallTitle(content,"YOUR ROUTE");gap(content,12);ArrayList<Location> route=new ArrayList<>();int track=-1;for(RunRecord.Point point:run.points){if(track!=-1&&track!=point.track)route.add(null);Location location=new Location("recording");location.setLatitude(point.lat);location.setLongitude(point.lon);route.add(location);track=point.track;}
@@ -344,14 +378,14 @@ public class MainActivity extends Activity implements LocationListener {
         TextView attribution=text("© OpenStreetMap contributors",10,0xff294333);attribution.setBackgroundColor(0xeef8fbf4);attribution.setPadding(dp(8),dp(4),dp(8),dp(4));attribution.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/copyright"))));frame.addView(attribution,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT));content.addView(frame,new LinearLayout.LayoutParams(-1,dp(300)));map.fitRoute(route);gap(content,22);
         smallTitle(content,"HEART RATE");gap(content,12);LinearLayout heartCard=card();
         if(run.pulses.isEmpty())heartCard.addView(text("No heart-rate data was recorded for this run.",14,MUTED));else{heartCard.addView(bold("Your effort, beat by beat",18,TEXT));gap(heartCard,10);heartCard.addView(new HeartChart(this,run),new LinearLayout.LayoutParams(-1,dp(150)));if(run.low>0){gap(heartCard,10);heartCard.addView(text("Starting target: "+run.low+"–"+run.high+" bpm",12,MUTED));}}
-        content.addView(heartCard);gap(content,22);analysisSections(run,analysis);List<RunRecord.Split> splits=run.splits();
-        if(!splits.isEmpty()){smallTitle(content,"KILOMETRE SPLITS");gap(content,12);LinearLayout splitCard=card();int index=1;for(RunRecord.Split split:splits){LinearLayout r=row();weighted(r,text(split.meters>=999.5?"Kilometre "+index:String.format(Locale.getDefault(),"Last %.2f km",split.meters/1000),14,TEXT));if(analysis.hasAltitude&&index-1<analysis.gapSplits.size())r.addView(text("GAP "+RunAnalysis.pace(analysis.gapSplits.get(index-1))+"   ",12,MUTED));r.addView(bold(paceLabel(Math.round(split.durationMs/split.meters))+" /km",14,LIME));splitCard.addView(r);gap(splitCard,12);index++;}content.addView(splitCard);gap(content,22);}
+        content.addView(heartCard);gap(content,22);analysisSections(run,analysis);List<RunRecord.Split> splits=run.splits(Units.unitMeters());
+        if(!splits.isEmpty()){smallTitle(content,Units.splitName().toUpperCase(Locale.ROOT)+" SPLITS");gap(content,12);LinearLayout splitCard=card();int index=1;for(RunRecord.Split split:splits){LinearLayout r=row();weighted(r,text(split.meters>=Units.unitMeters()-0.5?Units.splitName()+" "+index:"Last "+Units.distance(split.meters)+" "+Units.distanceUnit(),14,TEXT));if(!Units.imperial()&&analysis.hasAltitude&&index-1<analysis.gapSplits.size())r.addView(text("GAP "+RunAnalysis.pace(analysis.gapSplits.get(index-1))+"   ",12,MUTED));r.addView(bold(Units.pace(split.durationMs/split.meters)+" "+Units.paceUnit(),14,LIME));splitCard.addView(r);gap(splitCard,12);index++;}content.addView(splitCard);gap(content,22);}
         sameRouteSection(run);
         if(run.legacy){content.addView(text("Older recording: start time is estimated, and kilometre splits are unavailable. Heart-rate stats use the samples that were saved.",12,MUTED));gap(content,22);}
         smallTitle(content,"SYNC & EXPORT");gap(content,12);LinearLayout sync=card();syncLabels.clear();
         for(String provider:CloudAccounts.PROVIDERS){LinearLayout r=row(),labels=column();labels.addView(bold(CloudAccounts.name(provider),16,TEXT));gap(labels,5);TextView state=text(CloudSync.status(this,detailFile.getName(),provider),12,MUTED);syncLabels.put(provider,state);labels.addView(state);weighted(r,labels);r.addView(pill("›",0xff2a3835,LIME,v->accountOptions(provider)));sync.addView(r);gap(sync,14);}
         sync.addView(pill("Export FIT file  ↗",LIME,BG,v->prepareExport()));gap(sync,12);sync.addView(text("Compatible with Smashrun, Runalyze and Strava. Save a file or share it with another app.",12,MUTED));content.addView(sync);
-        gap(content,16);TextView delete=bold("Delete run",15,0xffff8a80);delete.setPadding(dp(8),dp(12),dp(8),dp(12));delete.setOnClickListener(v->confirmDelete());content.addView(delete);
+        gap(content,16);TextView delete=pill("Delete run",CARD,0xffff8a80,v->confirmDelete());content.addView(delete);
     }
     private static double[] indexes(int n){double[] x=new double[n];for(int i=0;i<n;i++)x[i]=i;return x;}
     private static String number(double value,String format){return Double.isFinite(value)?String.format(Locale.getDefault(),format,value):"—";}
@@ -364,7 +398,7 @@ public class MainActivity extends Activity implements LocationListener {
         String end=durationLabel(run.durationMs);double[] time=indexes(a.n);
         if(a.hasRoute&&a.hasHeart){
             LinearLayout c=section("EFFICIENCY","How far each heartbeat carries you");LinearLayout r=row();
-            stat(r,"M / BEAT",number(a.metresPerBeat,"%.2f"),"metres");stat(r,"GAP",RunAnalysis.pace(a.gapSecondsPerKm),"min / km");stat(r,"DECOUPLING",number(a.decouplingPercent,"%+.1f%%"),"Pa:HR");c.addView(r);
+            stat(r,"M / BEAT",number(a.metresPerBeat,"%.2f"),"metres");stat(r,"GAP",Units.pace(a.gapSecondsPerKm),Units.paceCaption());stat(r,"DECOUPLING",number(a.decouplingPercent,"%+.1f%%"),"Pa:HR");c.addView(r);
             addChart(c,new SeriesChart(this,time,a.efficiency60,"Rolling 60-second efficiency in metres per heartbeat").format(v->String.format(Locale.getDefault(),"%.2f",v)).labels("Rolling 60 s · m/beat",end).reference(a.metresPerBeat));
             String drift=!Double.isFinite(a.decouplingPercent)?"Decoupling needs at least 20 minutes of running with heart rate.":
                 a.decouplingPercent<5?"Under 5% decoupling: heart rate held steady against pace. Your aerobic base handled this effort.":
@@ -374,9 +408,9 @@ public class MainActivity extends Activity implements LocationListener {
         }
         if(a.hasRoute){
             LinearLayout c=section("PACE & TERRAIN",a.hasAltitude?"Grade-adjusted pace":"Pace");LinearLayout r=row();
-            stat(r,"AVG PACE",run.meters>0?paceLabel(Math.round(run.durationMs/run.meters)):"—","actual");stat(r,"GAP",RunAnalysis.pace(a.gapSecondsPerKm),"flat effort");
+            stat(r,"AVG PACE",run.meters>0?Units.pace(run.durationMs/run.meters):"—","actual");stat(r,"GAP",Units.pace(a.gapSecondsPerKm),"flat effort");
             stat(r,"CLIMB",a.hasAltitude?number(a.elevationGain,"+%.0f"):"—",a.hasAltitude?number(a.elevationLoss,"−%.0f m down"):"no altitude");c.addView(r);
-            SeriesChart chart=new SeriesChart(this,time,a.gapPace,"Grade-adjusted pace over the run").inverted().format(RunAnalysis::pace).labels(a.hasAltitude?"GAP · elevation shaded":"Pace, 30 s average",end);
+            SeriesChart chart=new SeriesChart(this,time,a.gapPace,"Grade-adjusted pace over the run").inverted().format(Units::pace).labels(a.hasAltitude?"GAP · elevation shaded":"Pace, 30 s average",end);
             if(a.hasAltitude)chart.shade(a.altitude);addChart(c,chart);
             note(c,"Grade-adjusted pace is the flat-ground pace that would cost the same energy, using Minetti’s cost-of-running curve. Climbs make it faster than your actual pace, and gentle descents make it slower.");endSection();
         }
@@ -422,7 +456,7 @@ public class MainActivity extends Activity implements LocationListener {
         boolean anyBest=false;for(long b:a.bestEfforts)if(b>0)anyBest=true;
         if(anyBest){
             LinearLayout c=section("BEST EFFORTS IN THIS RUN",null);
-            for(int i=0;i<a.bestEfforts.length;i++){if(a.bestEfforts[i]<=0)continue;LinearLayout r=row();weighted(r,text(RunAnalysis.BEST_EFFORT_NAMES[i],14,TEXT));r.addView(text(paceLabel(Math.round(a.bestEfforts[i]*1000.0/RunAnalysis.BEST_EFFORT_METERS[i]))+" /km   ",12,MUTED));r.addView(bold(minutes(a.bestEfforts[i]),14,LIME));c.addView(r);gap(c,12);}
+            for(int i=0;i<a.bestEfforts.length;i++){if(a.bestEfforts[i]<=0)continue;LinearLayout r=row();weighted(r,text(RunAnalysis.BEST_EFFORT_NAMES[i],14,TEXT));r.addView(text(Units.pace(a.bestEfforts[i]*1000.0/RunAnalysis.BEST_EFFORT_METERS[i])+" "+Units.paceUnit()+"   ",12,MUTED));r.addView(bold(minutes(a.bestEfforts[i]),14,LIME));c.addView(r);gap(c,12);}
             endSection();
         }
     }
@@ -442,13 +476,13 @@ public class MainActivity extends Activity implements LocationListener {
                 int self=matches.indexOf(run);double[] x=indexes(matches.size()),pace=new double[x.length],eff=new double[x.length];boolean anyEff=false;
                 for(int i=0;i<x.length;i++){RunAnalysis an=analyses.get(i);RunRecord m=matches.get(i);pace[i]=Double.isFinite(an.gapSecondsPerKm)?an.gapSecondsPerKm:(m.meters>0?m.durationMs/m.meters:Double.NaN);eff[i]=an.metresPerBeat;anyEff|=Double.isFinite(eff[i]);}
                 c.addView(text(matches.size()+" runs, oldest first. This run is highlighted.",13,MUTED));java.text.DateFormat shortDate=java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT);SeriesChart.Format runDate=v->{int i=(int)Math.round(v);return i>=0&&i<matches.size()?shortDate.format(new Date(matches.get(i).startTime)):"";};
-                addChart(c,new SeriesChart(this,x,pace,"Grade-adjusted pace on each run of this route").inverted().format(RunAnalysis::pace).highlight(self).xFormat(runDate).labels("GAP per run","Latest"));
+                addChart(c,new SeriesChart(this,x,pace,"Grade-adjusted pace on each run of this route").inverted().format(Units::pace).highlight(self).xFormat(runDate).labels("GAP per run","Latest"));
                 if(anyEff)addChart(c,new SeriesChart(this,x,eff,"Metres per heartbeat on each run of this route").color(0xff7fb4ff).format(v->String.format(Locale.getDefault(),"%.2f",v)).highlight(self).xFormat(runDate).labels("Metres per beat","Latest"));
                 gap(c,14);java.text.DateFormat date=java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM);
                 for(int i=matches.size()-1;i>=0;i--){
                     RunRecord m=matches.get(i);RunAnalysis an=analyses.get(i);LinearLayout r=row();
                     weighted(r,text(date.format(new Date(m.startTime))+(i==self?"  · this run":""),13,i==self?LIME:TEXT));
-                    r.addView(text(minutes(m.durationMs/1000)+"  ·  "+(m.averageBpm()>0?m.averageBpm()+" bpm  ·  ":"")+(Double.isFinite(an.metresPerBeat)?number(an.metresPerBeat,"%.2f")+" m/b  ·  ":"")+RunAnalysis.pace(an.gapSecondsPerKm),12,MUTED));
+                    r.addView(text(minutes(m.durationMs/1000)+"  ·  "+(m.averageBpm()>0?m.averageBpm()+" bpm  ·  ":"")+(Double.isFinite(an.metresPerBeat)?number(an.metresPerBeat,"%.2f")+" m/b  ·  ":"")+Units.pace(an.gapSecondsPerKm)+" "+Units.paceUnit(),12,MUTED));
                     c.addView(r);gap(c,10);
                 }
             });
@@ -465,14 +499,14 @@ public class MainActivity extends Activity implements LocationListener {
                 if(!"History".equals(screen))return;c.removeView(waiting);
                 if(runs.isEmpty()){c.addView(text("No runs in the last 12 weeks.",13,MUTED));return;}
                 double[] weeks=indexes(12),km=new double[12];
-                for(RunRecord r:runs){int w=11-(int)((now-r.startTime)/(7L*86400000));if(w>=0&&w<12)km[w]+=r.meters/1000;}
+                for(RunRecord r:runs){int w=11-(int)((now-r.startTime)/(7L*86400000));if(w>=0&&w<12)km[w]+=r.meters/Units.unitMeters();}
                 double total=0;for(double v:km)total+=v;
-                LinearLayout row=row();stat(row,"12 WEEKS",String.format(Locale.getDefault(),"%.0f",total),"km");stat(row,"PER WEEK",String.format(Locale.getDefault(),"%.1f",total/12),"km avg");stat(row,"RUNS",Integer.toString(runs.size()),"recorded");c.addView(row);
-                addChart(c,new SeriesChart(this,weeks,km,"Kilometres run each week for the last 12 weeks").bars().format(v->String.format(Locale.getDefault(),"%.0f km",v)).xFormat(v->{int w=11-(int)Math.round(v);return w==0?"This week":w+" wk ago";}).highlight(11).labels("Weekly km · 12 wk ago","This week"));
+                LinearLayout row=row();stat(row,"12 WEEKS",String.format(Locale.getDefault(),"%.0f",total),Units.distanceUnit());stat(row,"PER WEEK",String.format(Locale.getDefault(),"%.1f",total/12),Units.distanceUnit()+" avg");stat(row,"RUNS",Integer.toString(runs.size()),"recorded");c.addView(row);
+                addChart(c,new SeriesChart(this,weeks,km,Units.distanceWord().substring(0,1).toUpperCase(Locale.ROOT)+Units.distanceWord().substring(1)+" run each week for the last 12 weeks").bars().format(v->String.format(Locale.getDefault(),"%.0f ",v)+Units.distanceUnit()).xFormat(v->{int w=11-(int)Math.round(v);return w==0?"This week":w+" wk ago";}).highlight(11).labels("Weekly "+Units.distanceUnit()+" · 12 wk ago","This week"));
                 double[] x=indexes(runs.size()),eff=new double[x.length],gap=new double[x.length],drift=new double[x.length];boolean anyEff=false,anyGap=false,anyDrift=false;java.text.DateFormat shortDate=java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT);SeriesChart.Format runDate=v->{int i=(int)Math.round(v);return i>=0&&i<runs.size()?shortDate.format(new Date(runs.get(i).startTime)):"";};
                 for(int i=0;i<x.length;i++){RunAnalysis a=analyses.get(i);eff[i]=a.metresPerBeat;gap[i]=a.gapSecondsPerKm;drift[i]=a.decouplingPercent;anyEff|=Double.isFinite(eff[i]);anyGap|=Double.isFinite(gap[i]);anyDrift|=Double.isFinite(drift[i]);}
                 if(anyEff)addChart(c,new SeriesChart(this,x,eff,"Metres per heartbeat for each run").color(0xff7fb4ff).format(v->String.format(Locale.getDefault(),"%.2f",v)).xFormat(runDate).labels("Metres per beat · per run","Latest"));
-                if(anyGap)addChart(c,new SeriesChart(this,x,gap,"Grade-adjusted pace for each run").inverted().format(RunAnalysis::pace).xFormat(runDate).labels("Grade-adjusted pace · per run","Latest"));
+                if(anyGap)addChart(c,new SeriesChart(this,x,gap,"Grade-adjusted pace for each run").inverted().format(Units::pace).xFormat(runDate).labels("Grade-adjusted pace · per run","Latest"));
                 if(anyDrift)addChart(c,new SeriesChart(this,x,drift,"Aerobic decoupling for each run of 20 minutes or more").color(0xffffbc8a).format(v->String.format(Locale.getDefault(),"%.0f%%",v)).reference(5).xFormat(runDate).labels("Decoupling · dashed 5%","Latest"));
                 note(c,"Rising metres per beat at a similar effort means your aerobic fitness is improving. Decoupling under 5% on long easy runs means your base is solid at that duration.");
             });
@@ -537,9 +571,9 @@ public class MainActivity extends Activity implements LocationListener {
             .setNegativeButton("Cancel",null).show();
     }
     private void autoPausePace(){
-        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Minutes:seconds per km");input.setText(paceLabel(getSharedPreferences("settings",0).getInt("pausePace",720)));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Auto-pause pace").setMessage("Pause when slower than this pace for 10 seconds. Example: 12:00 min/km. Auto-pause is optional and does not react to lost GPS.").setView(input).setPositiveButton("Save",null).setNegativeButton("Cancel",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String[] parts=input.getText().toString().trim().split(":");if(parts.length!=2)throw new IllegalArgumentException();int min=Integer.parseInt(parts[0]),sec=Integer.parseInt(parts[1]),total=min*60+sec;if(sec<0||sec>59||total<180||total>1800)throw new IllegalArgumentException();getSharedPreferences("settings",0).edit().putInt("pausePace",total).apply();dialog.dismiss();show("Settings");}catch(IllegalArgumentException e){input.setError("Use 3:00 to 30:00 min/km");}}));dialog.show();
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Minutes:seconds per "+Units.distanceUnit());input.setText(Units.pace(getSharedPreferences("settings",0).getInt("pausePace",720)));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Auto-pause pace").setMessage("Pause when slower than this pace for 10 seconds. Example: "+Units.pace(720)+" min/"+Units.distanceUnit()+". Auto-pause is optional and does not react to lost GPS.").setView(input).setPositiveButton("Save",null).setNegativeButton("Cancel",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String[] parts=input.getText().toString().trim().split(":");if(parts.length!=2)throw new IllegalArgumentException();int min=Integer.parseInt(parts[0]),sec=Integer.parseInt(parts[1]),total=(int)Math.round((min*60+sec)*1000/Units.unitMeters());if(sec<0||sec>59||total<180||total>1800)throw new IllegalArgumentException();getSharedPreferences("settings",0).edit().putInt("pausePace",total).apply();dialog.dismiss();show("Settings");}catch(IllegalArgumentException e){input.setError("Use "+Units.pace(180)+" to "+Units.pace(1800)+" min/"+Units.distanceUnit());}}));dialog.show();
     }
     private void prepareExport(){
         RunRecord run=detailRun;String id=detailFile.getName().replace(".json","");Toast.makeText(this,"Preparing FIT export…",Toast.LENGTH_SHORT).show();
@@ -649,7 +683,7 @@ public class MainActivity extends Activity implements LocationListener {
     private void startPreview(){
         if(previewListening||!hasLocation()||!"Run".equals(screen))return;
         try{
-            if(locations.isProviderEnabled(LocationManager.GPS_PROVIDER))locations.requestLocationUpdates(LocationManager.GPS_PROVIDER,2000,2,this);
+            if(locations.isProviderEnabled(LocationManager.GPS_PROVIDER))locations.requestLocationUpdates(LocationManager.GPS_PROVIDER,2000,0,this);
             if(locations.isProviderEnabled(LocationManager.NETWORK_PROVIDER))locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,5000,5,this);
             for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){Location last=locations.getLastKnownLocation(provider);if(last!=null&&(previewFix==null||last.getElapsedRealtimeNanos()>previewFix.getElapsedRealtimeNanos())&&SystemClock.elapsedRealtimeNanos()-last.getElapsedRealtimeNanos()<120_000_000_000L)previewFix=last;}previewListening=true;
         }catch(SecurityException|IllegalArgumentException ignored){}render();
@@ -681,8 +715,8 @@ public class MainActivity extends Activity implements LocationListener {
         RunService service=RunService.current;boolean running=service!=null&&service.running;
         int meters=running?service.distanceGoal.targetMeters():getSharedPreferences("settings",0).getInt("distanceTargetMeters",0);
         if(meters<=0)return running?"No distance target · keep running":"Set distance target  ›";
-        String goal=String.format(Locale.getDefault(),"%.3f km",meters/1000.0);
-        if(running)return service.distanceGoal.reached()?goal+" reached · still recording":String.format(Locale.getDefault(),"Target %s · %.0f m to go",goal,Math.ceil(Math.max(0,meters-service.meters)));
+        String goal=String.format(Locale.getDefault(),"%.2f ",meters/Units.unitMeters())+Units.distanceUnit();
+        if(running)return service.distanceGoal.reached()?goal+" reached · still recording":"Target "+goal+" · "+Units.distance(Math.max(0,meters-service.meters))+" "+Units.distanceUnit()+" to go";
         return "Target "+goal+" · tap to change  ›";
     }
     private void distanceTarget(){
@@ -690,15 +724,21 @@ public class MainActivity extends Activity implements LocationListener {
         if(service!=null&&service.running){new AlertDialog.Builder(this).setTitle("Distance target").setMessage(distanceTargetLabel()+"\n\nYour target stays fixed for this run. Reaching it plays a sound and three long vibrations; recording continues until you finish.").setPositiveButton("OK",null).show();return;}
         LinearLayout box=column();box.setPadding(dp(24),dp(8),dp(24),dp(8));
         box.addView(text("Get a sound and three long vibrations when you reach your distance. Your run keeps recording. This target is reused until you change or clear it.",14,MUTED));gap(box,16);
-        box.addView(text("Distance in kilometres",14,TEXT));EditText input=new EditText(this);input.setTextColor(TEXT);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);input.setSingleLine(true);input.setHint("e.g. 5.00");input.setContentDescription("Target distance in kilometres");
-        int stored=getSharedPreferences("settings",0).getInt("distanceTargetMeters",0);if(stored>0)input.setText(String.format(Locale.ROOT,"%.3f",stored/1000.0));box.addView(input);
-        LinearLayout presets=row();for(String km:new String[]{"5","10","21.1"})weighted(presets,pill(km+" km",CARD,LIME,v->{input.setText(km);input.setSelection(input.length());}));box.addView(presets);
+        box.addView(text("Distance in "+Units.distanceWord(),14,TEXT));EditText input=new EditText(this);input.setTextColor(TEXT);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);input.setSingleLine(true);input.setHint("e.g. 5.00");input.setContentDescription("Target distance in "+Units.distanceWord());
+        int stored=getSharedPreferences("settings",0).getInt("distanceTargetMeters",0);if(stored>0)input.setText(String.format(Locale.ROOT,"%.2f",stored/Units.unitMeters()));box.addView(input);
+        LinearLayout presets=row();String[] races={"5K","10K","Half"};double[] raceMeters={5000,10000,21097.5};for(int i=0;i<races.length;i++){String value=String.format(Locale.ROOT,"%.2f",raceMeters[i]/Units.unitMeters());weighted(presets,pill(races[i],CARD,LIME,v->{input.setText(value);input.setSelection(input.length());}));}box.addView(presets);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Set distance target").setView(box).setPositiveButton("Set target",null).setNeutralButton("No target",(d,w)->{getSharedPreferences("settings",0).edit().remove("distanceTargetMeters").apply();show(screen);}).setNegativeButton("Cancel",null).create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{
-            double km=Double.parseDouble(input.getText().toString().trim().replace(',','.'));
+            double km=Double.parseDouble(input.getText().toString().trim().replace(',','.'))*Units.unitMeters()/1000;
             if(!Double.isFinite(km)||km<0.01||km>1000)throw new IllegalArgumentException();
             int meters=(int)Math.round(km*1000);getSharedPreferences("settings",0).edit().putInt("distanceTargetMeters",meters).apply();dialog.dismiss();show(screen);
-        }catch(IllegalArgumentException e){input.setError("Enter 0.01–1000 km, or choose No target");}}));dialog.show();
+        }catch(IllegalArgumentException e){input.setError(Units.imperial()?"Enter 0.01–621 mi, or choose No target":"Enter 0.01–1000 km, or choose No target");}}));dialog.show();
+    }
+    private void chooseUnits(){
+        new AlertDialog.Builder(this).setTitle("Units").setSingleChoiceItems(new String[]{"Kilometres · min/km","Miles · min/mi"},Units.imperial()?1:0,(d,which)->{
+            getSharedPreferences("settings",0).edit().putString(Units.PREF,which==1?"mi":"km").apply();Units.set(which==1);d.dismiss();show(screen);
+            RunService s=RunService.current;if(s!=null&&s.running)Toast.makeText(this,"Split announcements switch at your next run",Toast.LENGTH_LONG).show();
+        }).setNegativeButton("Cancel",null).show();
     }
     private void testHaptics(){
         if(RunService.current!=null&&RunService.current.running){Toast.makeText(this,"Finish your run before testing vibrations",Toast.LENGTH_LONG).show();return;}

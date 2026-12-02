@@ -125,14 +125,16 @@ public final class RunRecord {
     static boolean validSpeed(double value){return Double.isFinite(value)&&value>=0;}
     public int averageBpm(){long sum=0;for(Pulse p:pulses)sum+=p.bpm;return pulses.isEmpty()?0:(int)Math.round(sum/(double)pulses.size());}
     public int maxBpm(){int max=0;for(Pulse p:pulses)max=Math.max(max,p.bpm);return max;}
-    public List<Split> splits(){
-        ArrayList<Split> splits=new ArrayList<>();if(legacy||points.isEmpty()||meters<=0)return splits;
-        double previousDistance=0,next=1000;long previousTime=0,lastSplitTime=0;
+    public List<Split> splits(){return splits(1000);}
+    /** Splits of {@code unit} metres each (1000 for km, 1609.344 for miles), plus the remainder. */
+    public List<Split> splits(double unit){
+        ArrayList<Split> splits=new ArrayList<>();if(legacy||points.isEmpty()||meters<=0||!(unit>0))return splits;
+        double previousDistance=0,next=unit;long previousTime=0,lastSplitTime=0;
         for(Point p:points){if(p.activeMs<0)return Collections.emptyList();
-            if(p.distance>previousDistance){while(next<=p.distance&&next<=meters){long at=previousTime+Math.round((p.activeMs-previousTime)*(next-previousDistance)/(p.distance-previousDistance));splits.add(new Split(1000,Math.max(0,at-lastSplitTime)));lastSplitTime=at;next+=1000;}}
+            if(p.distance>previousDistance){while(next<=p.distance&&next<=meters){long at=previousTime+Math.round((p.activeMs-previousTime)*(next-previousDistance)/(p.distance-previousDistance));splits.add(new Split(unit,Math.max(0,at-lastSplitTime)));lastSplitTime=at;next+=unit;}}
             previousDistance=Math.max(previousDistance,p.distance);previousTime=Math.max(previousTime,p.activeMs);
         }
-        double remaining=meters-(next-1000);if(remaining>=1)splits.add(new Split(remaining,Math.max(0,durationMs-lastSplitTime)));return splits;
+        double remaining=meters-(next-unit);if(remaining>=1)splits.add(new Split(remaining,Math.max(0,durationMs-lastSplitTime)));return splits;
     }
     static double distance(double a,double b,double c,double d){double lat=Math.toRadians(c-a),lon=Math.toRadians(d-b);double h=Math.sin(lat/2)*Math.sin(lat/2)+Math.cos(Math.toRadians(a))*Math.cos(Math.toRadians(c))*Math.sin(lon/2)*Math.sin(lon/2);return 6371000*2*Math.asin(Math.min(1,Math.sqrt(h)));}
 }
