@@ -12,7 +12,7 @@ Set the effort you want to run at. RunZone tracks your route, reads your Bluetoo
 
 [**Download the latest APK**](https://github.com/K33k0/Run-tracker/releases/latest) · [All releases](https://github.com/K33k0/Run-tracker/releases) · [Report an issue](https://github.com/K33k0/Run-tracker/issues)
 
-> **Early release:** GPS tracking, live heart rate, zone alerts, run history and FIT exports are available. Direct account syncing is still awaiting provider setup. Further outdoor and screen-off testing is ongoing.
+> **Early release:** GPS tracking, live heart rate, zone alerts, run history and FIT exports are available. Smashrun and Runalyze sync directly from the phone; Strava sync is not in public releases yet. Further outdoor and screen-off testing is ongoing.
 
 ## What it does
 
@@ -82,15 +82,25 @@ RunZone waits ten seconds below the speed threshold before pausing and three sec
 
 | Service | FIT file export | Direct account sync |
 | --- | --- | --- |
-| Smashrun | Available | Provider setup pending |
-| Runalyze | Available | Provider setup pending |
-| Strava | Available | Provider setup pending |
+| Smashrun | Available | Available · sign in with Smashrun |
+| Runalyze | Available | Available · personal API token |
+| Strava | Available | Not in public releases (personal builds only) |
 
 FIT files preserve recorded timing, distance, GPS, heart rate and beat-to-beat intervals when available. Beat intervals from compatible Bluetooth straps are included when you export or sync a run. Missing sensor data is left out. Runs without GPS may not import into Smashrun.
 
 Use the service's file importer: [Smashrun](https://smashrun.com/faq/basics), [Runalyze](https://runalyze.com/activity/new-upload) or [Strava](https://www.strava.com/upload/select).
 
-The account-connection and background-sync code is included, but provider registrations are not complete yet. **Direct sync is not currently available.** Once enabled, users will sign into their own accounts; new saved runs can sync automatically, while older runs upload only when their owner chooses. App owners can find setup instructions in the [account service guide](server/README.md).
+### Connecting an account
+
+Open **Settings → Your data** and tap the service:
+
+- **Smashrun:** tap *Sync to Smashrun* and sign in with your Smashrun account. When Smashrun access expires, RunZone asks you to sign in again.
+- **Runalyze:** create a personal API token in Runalyze under **Settings → Personal API**, then paste it into RunZone.
+- **Strava:** not available in public releases yet. Export a FIT file and use Strava's uploader instead.
+
+Runs upload directly from your phone to the service; RunZone's own servers never see them. Once connected, new runs sync automatically. Older runs upload only when you open one and choose **Sync this run**. You can turn automatic sync off or disconnect at any time in Settings.
+
+App owners building their own copy can find Strava and account-service setup in the [account service guide](server/README.md).
 
 ## Your data
 

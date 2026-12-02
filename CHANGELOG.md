@@ -2,6 +2,7 @@
 
 ## v1.8.0
 
+- Release notes and the README now describe account sync as it works in public releases: Smashrun and Runalyze connect from the app, and Strava is not available yet. The v1.4.0 note is corrected.
 - Miles: choose kilometres or miles in Settings → During a run. Distances, paces, splits, spoken split announcements, distance targets, auto-pause pace and share cards all follow your choice. Recordings are still stored the same way, so you can switch back and forth.
 - Live stats in the run notification: time, distance, current pace and heart rate, updated every few seconds, so you can check them from the lock screen.
 - Finishing from the notification now needs a second tap within 5 seconds, so a stray touch in a pocket can't end your run.
@@ -36,7 +37,7 @@
 - New Analytics tab: your fitness, fatigue, form and training trends now have a screen of their own, so History is just your list of runs.
 - Run details are easier to get around: each section can be collapsed, so there's much less scrolling.
 - Auto-pause now kicks in after you've been stopped for 5 seconds.
-- Connect Strava and Runalyze straight from the app, and your runs upload to them.
+- Connect Smashrun (sign in) and Runalyze (personal API token) straight from the app, and your runs upload to them. Strava sync is only in personal builds, not public releases.
 - Saved FIT exports are named after the run, for example "RunZone - 29112026T0745.fit".
 
 ## v1.3.1
