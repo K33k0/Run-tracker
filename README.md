@@ -123,6 +123,12 @@ python3 -m unittest discover -s scripts -p 'test_*.py'
 
 Found a problem? [Open an issue](https://github.com/K33k0/Run-tracker/issues) with your Android version, app version, sensor model if relevant, and steps to reproduce it. Leave out account tokens, private routes and other personal data.
 
+## License
+
+RunZone is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, study, change and share it for any noncommercial purpose, as long as you keep the `Required Notice` line from [LICENSE](LICENSE) (credit to Kieran Wynne, trading as For The Wynne) with every copy or changed version you share.
+
+Selling RunZone or using it commercially is not allowed without permission. For commercial licensing, contact [hello@forthewynne.uk](mailto:hello@forthewynne.uk).
+
 ---
 
 RunZone is made by **For The Wynne** · [forthewynne.uk](https://forthewynne.uk/) · [Privacy](https://forthewynne.uk/privacy/runzone/) · [hello@forthewynne.uk](mailto:hello@forthewynne.uk) · [Ko-fi](https://ko-fi.com/ftwynne)
