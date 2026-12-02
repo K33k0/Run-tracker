@@ -36,7 +36,7 @@ public final class MorningChecks {
         List<TrainingLoad.Check> all=new ArrayList<>(load(c));HashSet<Long> seen=new HashSet<>();for(TrainingLoad.Check x:all)seen.add(x.time);
         int added=0;for(TrainingLoad.Check x:extra)if(seen.add(x.time)){all.add(x);added++;}
         all.sort(Comparator.comparingLong(x->x.time));
-        RunService.writeAtomically(file(c),toJson(all).toString());
+        RunService.writeAtomically(file(c),toJson(all).toString());if(added>0)AutoBackup.changed(c);
         return added;
     }
     /** Lowest resting heart rate from the last 30 days of checks, or -1. */

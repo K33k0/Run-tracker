@@ -6,7 +6,7 @@
 [![Secret scan](https://github.com/K33k0/Run-tracker/actions/workflows/secrets.yml/badge.svg)](https://github.com/K33k0/Run-tracker/actions/workflows/secrets.yml)
 [![Release](https://github.com/K33k0/Run-tracker/actions/workflows/release.yml/badge.svg)](https://github.com/K33k0/Run-tracker/actions/workflows/release.yml)
 
-**An Android running tracker built around your heart-rate zones.**
+**An Android running tracker built around your heart-rate zones.** Made by [For The Wynne](https://forthewynne.uk/runzone/).
 
 Set the effort you want to run at. RunZone tracks your route, reads your Bluetooth heart-rate monitor and gives you sound and vibration warnings when you stay above or below your target.
 
@@ -122,3 +122,7 @@ python3 -m unittest discover -s scripts -p 'test_*.py'
 [Development guide](docs/DEVELOPMENT.md) · [Automatic releases](RELEASING.md) · [Account service](server/README.md) · [Provider registration](server/REGISTRATION.md) · [Security](SECURITY.md)
 
 Found a problem? [Open an issue](https://github.com/K33k0/Run-tracker/issues) with your Android version, app version, sensor model if relevant, and steps to reproduce it. Leave out account tokens, private routes and other personal data.
+
+---
+
+RunZone is made by **For The Wynne** · [forthewynne.uk](https://forthewynne.uk/) · [Privacy](https://forthewynne.uk/privacy/runzone/) · [hello@forthewynne.uk](mailto:hello@forthewynne.uk) · [Ko-fi](https://ko-fi.com/ftwynne)

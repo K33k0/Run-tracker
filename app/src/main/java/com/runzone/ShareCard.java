@@ -1,6 +1,7 @@
 package com.runzone;
 
 import android.graphics.*;
+import android.text.*;
 import java.util.*;
 
 /** Renders a run as an image for social posts and stories. */
@@ -13,7 +14,9 @@ public final class ShareCard {
     public enum Theme {
         NIGHT("Night",0xff101819,0xff1b2627,0xfff2f5ee,0xff9eafaa,0xffc2f970),
         LIME("Lime",0xffc2f970,0xffb1e85f,0xff101819,0xff35502a,0xff101819),
-        DAWN("Dawn",0xfff4f1ea,0xffe8e4da,0xff1a2422,0xff6c7a75,0xffe0603c);
+        DAWN("Dawn",0xfff4f1ea,0xffe8e4da,0xff1a2422,0xff6c7a75,0xffe0603c),
+        /** Your own photo behind the stats. Without a photo it falls back to a dark card. */
+        PHOTO("Photo",0xff0b0d12,0x8c000000,0xffffffff,0xffd8d8d8,0xffc2f970);
         public final String label;public final int background,panel,text,muted,accent;
         Theme(String label,int background,int panel,int text,int muted,int accent){this.label=label;this.background=background;this.panel=panel;this.text=text;this.muted=muted;this.accent=accent;}
     }
@@ -21,10 +24,40 @@ public final class ShareCard {
         public final String label,value,unit;
         Stat(String label,String value,String unit){this.label=label;this.value=value;this.unit=unit;}
     }
+    /** Free text placed on the card, Instagram-story style. Position is the centre of the text, 0–1 across and down. */
+    public static final class Caption {
+        public enum Font {
+            CLASSIC("Classic","sans-serif-medium",Typeface.NORMAL),STRONG("Strong","sans-serif-black",Typeface.NORMAL),
+            TYPEWRITER("Typewriter","monospace",Typeface.BOLD),SERIF("Serif","serif",Typeface.BOLD),SCRIPT("Script","cursive",Typeface.BOLD);
+            public final String label,family;public final int style;
+            Font(String label,String family,int style){this.label=label;this.family=family;this.style=style;}
+        }
+        public enum Backdrop{NONE("Plain"),BOX("Box"),SOFT("Soft"),SHADOW("Shadow");public final String label;Backdrop(String label){this.label=label;}}
+        public String text="";
+        public Font font=Font.STRONG;
+        public Backdrop backdrop=Backdrop.NONE;
+        public int color=0xffffffff;
+        public Layout.Alignment align=Layout.Alignment.ALIGN_CENTER;
+        public float size=1f,x=0.5f,y=0.42f;
+        public boolean isEmpty(){return text==null||text.trim().isEmpty();}
+        public Caption copy(){Caption c=new Caption();c.text=text;c.font=font;c.backdrop=backdrop;c.color=color;c.align=align;c.size=size;c.x=x;c.y=y;return c;}
+    }
+    /** How the photo sits on the card: offset of its centre (fraction of card width and height), zoom over a cover fit, and rotation in degrees. */
+    public static final class PhotoFrame {
+        public float dx,dy,zoom=1f,rotation;
+        public PhotoFrame copy(){PhotoFrame f=new PhotoFrame();f.dx=dx;f.dy=dy;f.zoom=zoom;f.rotation=rotation;return f;}
+        public void reset(){dx=dy=rotation=0;zoom=1f;}
+    }
     private ShareCard(){}
 
+    /** Most a card has room for: two rows of three. */
+    public static final int MAX_STATS=6;
+
     /** The headline numbers, then the most interesting analysis figures this run has data for. */
-    public static List<Stat> stats(RunRecord run,RunAnalysis a){
+    public static List<Stat> stats(RunRecord run,RunAnalysis a){List<Stat> all=allStats(run,a);return all.subList(0,Math.min(MAX_STATS,all.size()));}
+
+    /** Every stat this run has data for, in card order. */
+    public static List<Stat> allStats(RunRecord run,RunAnalysis a){
         ArrayList<Stat> stats=new ArrayList<>();
         long seconds=run.durationMs/1000;
         stats.add(new Stat("TIME",SeriesChart.clock(seconds),seconds>=3600?"h:mm:ss":"min:sec"));
@@ -37,7 +70,7 @@ public final class ShareCard {
         if(zone>=60)stats.add(new Stat("IN ZONE",Math.round(100.0*a.secondsIn/zone)+"%",run.low+"–"+run.high));
         if(Double.isFinite(a.averageCadence))stats.add(new Stat("CADENCE",String.format(Locale.getDefault(),"%.0f",a.averageCadence),"spm"));
         if(Double.isFinite(a.decouplingPercent))stats.add(new Stat("DRIFT",String.format(Locale.getDefault(),"%.1f%%",a.decouplingPercent),"Pa:HR"));
-        return stats.subList(0,Math.min(6,stats.size()));
+        return stats;
     }
 
     /** One line worth bragging about, or null. */
@@ -66,14 +99,33 @@ public final class ShareCard {
         return out;
     }
 
-    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme){
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme){return render(run,a,format,theme,null,null);}
+
+    /** Renders the card. {@code photo} is used only by the Photo theme; {@code caption} may be null. */
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,Caption caption){return render(run,a,format,theme,photo,null,caption);}
+
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,PhotoFrame frame,Caption caption){return render(run,a,format,theme,photo,frame,caption,null,true);}
+
+    /** {@code chosen} lists the stat labels to show, in any order (null shows the default six). {@code showHighlight} turns the highlight line on or off. */
+    public static Bitmap render(RunRecord run,RunAnalysis a,Format format,Theme theme,Bitmap photo,PhotoFrame frame,Caption caption,Collection<String> chosen,boolean showHighlight){
         int w=format.width,h=format.height;
         Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bitmap);
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);Typeface medium=Typeface.create("sans-serif-medium",Typeface.NORMAL),regular=Typeface.create("sans-serif",Typeface.NORMAL),black=Typeface.create("sans-serif-black",Typeface.NORMAL);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);Typeface medium=Typeface.create("sans-serif-medium",Typeface.NORMAL),regular=Typeface.create("sans-serif",Typeface.NORMAL),black=Typeface.create("sans-serif-black",Typeface.NORMAL);
         float m=72;
         c.drawColor(theme.background);
-        // Soft accent glow in the corner.
-        p.setShader(new RadialGradient(w*0.9f,h*0.08f,w*0.9f,(theme.accent&0x00ffffff)|0x30000000,theme.background&0x00ffffff,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
+        boolean onPhoto=theme==Theme.PHOTO&&photo!=null&&!photo.isRecycled();
+        if(onPhoto){
+            // Fit the photo to cover the card, apply the person's move, zoom and rotation, then darken the top and bottom so the numbers stay readable.
+            if(frame==null)frame=new PhotoFrame();
+            float scale=Math.max(w/(float)photo.getWidth(),h/(float)photo.getHeight())*frame.zoom;
+            Matrix pm=new Matrix();pm.postTranslate(-photo.getWidth()/2f,-photo.getHeight()/2f);pm.postScale(scale,scale);pm.postRotate(frame.rotation);pm.postTranslate(w/2f+frame.dx*w,h/2f+frame.dy*h);
+            c.drawBitmap(photo,pm,p);
+            p.setShader(new LinearGradient(0,0,0,h,new int[]{0x99000000,0x00000000,0x00000000,0xb3000000},new float[]{0f,0.28f,0.5f,1f},Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
+            p.setShadowLayer(10,0,2,0x80000000);
+        }else{
+            // Soft accent glow in the corner.
+            p.setShader(new RadialGradient(w*0.9f,h*0.08f,w*0.9f,(theme.accent&0x00ffffff)|0x30000000,theme.background&0x00ffffff,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
+        }
 
         // Header.
         p.setTypeface(black);p.setTextSize(44);p.setColor(theme.accent);c.drawText("r/",m,m+40,p);
@@ -81,6 +133,7 @@ public final class ShareCard {
         p.setTypeface(regular);p.setTextSize(32);p.setColor(theme.muted);
         String date=new java.text.SimpleDateFormat("EEE d MMM yyyy",Locale.getDefault()).format(new Date(run.startTime)).toUpperCase(Locale.getDefault());
         c.drawText(date,w-m-p.measureText(date),m+38,p);
+        p.setTextSize(24);p.setLetterSpacing(0.04f);c.drawText("by For The Wynne",rx,m+78,p);p.setLetterSpacing(0);
 
         // Distance hero.
         float y=m+40+(format==Format.SQUARE?110:150);
@@ -90,9 +143,11 @@ public final class ShareCard {
         y+=format==Format.SQUARE?70:110;
 
         // Stats grid at the bottom, highlight above it.
-        List<Stat> stats=stats(run,a);int columns=3,rows=(stats.size()+columns-1)/columns;
+        List<Stat> stats;
+        if(chosen==null)stats=stats(run,a);else{stats=new ArrayList<>();for(Stat s:allStats(run,a))if(chosen.contains(s.label)&&stats.size()<MAX_STATS)stats.add(s);}
+        int columns=3,rows=(stats.size()+columns-1)/columns;
         float cell=format==Format.SQUARE?140:170,gridTop=h-m-rows*cell;
-        String line=highlight(run,a);
+        String line=showHighlight?highlight(run,a):null;
         float routeBottom=gridTop-(line!=null?140:40);
         if(line!=null){
             // Pill: 32 px dot inset, 22 px gap, text, 32 px right padding.
@@ -127,7 +182,7 @@ public final class ShareCard {
         }
 
         // Stats grid.
-        p.setColor(theme.panel);c.drawRoundRect(m-24,gridTop-30,w-m+24,h-m+24,40,40,p);
+        p.clearShadowLayer();if(!stats.isEmpty()){p.setColor(theme.panel);c.drawRoundRect(m-24,gridTop-30,w-m+24,h-m+24,40,40,p);}
         float colW=(w-2*m)/columns;
         for(int i=0;i<stats.size();i++){
             Stat s=stats.get(i);float x=m+(i%columns)*colW,top=gridTop+(i/columns)*cell;
@@ -135,7 +190,50 @@ public final class ShareCard {
             p.setTypeface(medium);p.setTextSize(format==Format.SQUARE?54:62);p.setColor(theme.text);c.drawText(s.value,x,top+(format==Format.SQUARE?88:100),p);
             p.setTypeface(regular);p.setTextSize(26);p.setColor(theme.muted);c.drawText(s.unit,x,top+(format==Format.SQUARE?122:140),p);
         }
+        if(caption!=null&&!caption.isEmpty())drawCaption(c,caption,w,h);
         return bitmap;
+    }
+
+    private static float captionPad(Caption caption){return 26*caption.size;}
+
+    private static StaticLayout captionLayout(Caption caption,int w){
+        TextPaint tp=new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(Typeface.create(caption.font.family,caption.font.style));tp.setTextSize(76*caption.size);tp.setColor(caption.color);
+        String text=caption.text.trim();
+        int max=Math.round(w*0.82f),width=0;
+        for(String line:text.split("\n"))width=Math.max(width,(int)Math.ceil(tp.measureText(line)));
+        width=Math.max(1,Math.min(max,width));
+        return StaticLayout.Builder.obtain(text,0,text.length(),tp,width).setAlignment(caption.align).setLineSpacing(0,1.08f).setIncludePad(false).build();
+    }
+
+    /** The caption's text area on a card of this size, after it is kept on the card. Used to tell when the text is touched. */
+    public static RectF captionBounds(Caption caption,int w,int h){
+        StaticLayout layout=captionLayout(caption,w);float pad=captionPad(caption);
+        float left=Math.max(pad,Math.min(w-pad-layout.getWidth(),caption.x*w-layout.getWidth()/2f)),top=Math.max(pad,Math.min(h-pad-layout.getHeight(),caption.y*h-layout.getHeight()/2f));
+        return new RectF(left,top,left+layout.getWidth(),top+layout.getHeight());
+    }
+
+    private static void drawCaption(Canvas c,Caption caption,int w,int h){
+        StaticLayout layout=captionLayout(caption,w);
+        float pad=captionPad(caption);
+        RectF at=captionBounds(caption,w,h);float left=at.left,top=at.top;
+        TextPaint tp=layout.getPaint();
+        int lum=(int)(0.299*Color.red(caption.color)+0.587*Color.green(caption.color)+0.114*Color.blue(caption.color));
+        if(caption.backdrop==Caption.Backdrop.BOX||caption.backdrop==Caption.Backdrop.SOFT){
+            // One rounded highlight per line, like a story caption. Box is solid and contrasting; Soft is translucent dark.
+            Paint bg=new Paint(Paint.ANTI_ALIAS_FLAG);
+            bg.setColor(caption.backdrop==Caption.Backdrop.SOFT?0x80000000:(lum>150?0xff111111:0xffffffff));
+            Path path=new Path();float r=18*caption.size,hp=pad*0.7f,vp=pad*0.25f;
+            for(int i=0;i<layout.getLineCount();i++){
+                float l=layout.getLineLeft(i),rgt=layout.getLineRight(i);if(rgt-l<1)continue;
+                path.addRoundRect(new RectF(left+l-hp,top+layout.getLineTop(i)-vp,left+rgt+hp,top+layout.getLineBottom(i)+vp),r,r,Path.Direction.CW);
+            }
+            c.drawPath(path,bg);
+        }else if(caption.backdrop==Caption.Backdrop.SHADOW){
+            tp.setShadowLayer(14*caption.size,0,3,lum>150?0xcc000000:0xccffffff);
+        }
+        c.save();c.translate(left,top);layout.draw(c);c.restore();
+        tp.clearShadowLayer();
     }
 
     private static String ellipsize(String text,Paint p,float width){

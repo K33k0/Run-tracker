@@ -1,6 +1,6 @@
 # RunZone changelog
 
-## v1.4.0
+## v1.8.0
 
 - Miles: choose kilometres or miles in Settings → During a run. Distances, paces, splits, spoken split announcements, distance targets, auto-pause pace and share cards all follow your choice. Recordings are still stored the same way, so you can switch back and forth.
 - Live stats in the run notification: time, distance, current pace and heart rate, updated every few seconds, so you can check them from the lock screen.
@@ -9,6 +9,35 @@
 - If GPS hasn't found you yet when you tap Start, RunZone waits for it and starts the run as soon as it's ready, or you can start anyway.
 - The run list opens instantly, even with a long history, and saving a run no longer freezes the screen.
 - TalkBack: map zoom and Fit buttons are labelled, each stat is read as one item, a missing heart rate is announced, and buttons are announced as buttons.
+
+## v1.7.0
+
+- Automatic backups: pick a folder once in Settings → Your data, and RunZone saves a backup there after new runs and HRV checks. One file per day, the last 7 days kept, and they stay put even if the app is uninstalled. "Back up now" is there too.
+
+## v1.6.0
+
+- New full-screen share editor: the card fills the screen, with Shape, Background, Stats and Text tabs along the bottom.
+- Place your photo: drag to move it, pinch to zoom and twist to rotate. Reset puts it back.
+- Choose which stats go on your card (up to six) and whether to show the highlight line.
+- Removed the Wynne card style.
+
+## v1.5.0
+
+- Share cards: use your own photo as the background, and add your own text with a choice of font, colour, highlight style, alignment and size. Drag the text on the preview to place it.
+- New Wynne card style in the For The Wynne colours.
+- Branding: RunZone is now shown as made by For The Wynne. Settings → About links to the website, privacy notice, support email and Ko-fi.
+
+## v1.4.1
+
+- Every chart in a run's details now has a short "What this means" note: what the graph shows, whether this run looked good, and one thing to try next time. That covers heart rate, efficiency, pace, time in zone, stride, heart-rate variability and recovery.
+
+## v1.4.0
+
+- New Analytics tab: your fitness, fatigue, form and training trends now have a screen of their own, so History is just your list of runs.
+- Run details are easier to get around: each section can be collapsed, so there's much less scrolling.
+- Auto-pause now kicks in after you've been stopped for 5 seconds.
+- Connect Strava and Runalyze straight from the app, and your runs upload to them.
+- Saved FIT exports are named after the run, for example "RunZone - 29112026T0745.fit".
 
 ## v1.3.1
 

@@ -76,17 +76,29 @@ public class ScreenshotTest {
     @Test public void screens()throws Exception{
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             settle();capture(scenario,"1-run",1);
-            call(scenario,"show",String.class,"History");waitForText(scenario,"FITNESS");capture(scenario,"2-history",4);
+            call(scenario,"show",String.class,"History");waitForText(scenario,"Your runs");capture(scenario,"2-history",2);
+            call(scenario,"show",String.class,"Analytics");waitForText(scenario,"FITNESS");capture(scenario,"2b-analytics",4);
             File[] runs=new File(context.getFilesDir(),"runs").listFiles();Arrays.sort(runs);
             call(scenario,"openRun",File.class,runs[runs.length-1]);waitForText(scenario,"runs, oldest first");
             for(String section:new String[]{"EFFICIENCY","PACE & TERRAIN","TIME IN ZONE","STRIDE","HEART-RATE VARIABILITY","HEART-RATE RECOVERY","BEST EFFORTS IN THIS RUN","SAME ROUTE"})
                 assertTrue("Missing section "+section,hasText(scenario,section));
-            capture(scenario,"3-detail",9);
+            scenario.onActivity(a->{try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("openSections");f.setAccessible(true);@SuppressWarnings("unchecked") Set<String> open=(Set<String>)f.get(a);
+                open.addAll(Arrays.asList("HEART RATE","EFFICIENCY","PACE & TERRAIN","TIME IN ZONE","STRIDE","HEART-RATE VARIABILITY","HEART-RATE RECOVERY"));}catch(Exception e){throw new RuntimeException(e);}});
+            call(scenario,"openRun",File.class,runs[runs.length-1]);waitForText(scenario,"runs, oldest first");
+            assertTrue("Missing chart insights",hasText(scenario,"WHAT THIS MEANS"));
+            capture(scenario,"3-detail",16);
             call(scenario,"shareRun",null,null);SystemClock.sleep(1500);settle();
             Bitmap dialog=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();save("5-share-dialog",dialog);
             pressBack();
             RunRecord run=RunRecord.read(runs[runs.length-1]);RunAnalysis analysis=new RunAnalysis(run);
             for(ShareCard.Format f:ShareCard.Format.values())for(ShareCard.Theme t:ShareCard.Theme.values())save("6-card-"+f.name().toLowerCase()+"-"+t.name().toLowerCase(),ShareCard.render(run,analysis,f,t));
+            Bitmap photo=Bitmap.createBitmap(900,1400,Bitmap.Config.ARGB_8888);android.graphics.Canvas pc=new android.graphics.Canvas(photo);android.graphics.Paint pp=new android.graphics.Paint();
+            pp.setShader(new android.graphics.LinearGradient(0,0,900,1400,0xff3a7bd5,0xffe8a87c,android.graphics.Shader.TileMode.CLAMP));pc.drawRect(0,0,900,1400,pp);
+            ShareCard.Caption caption=new ShareCard.Caption();caption.text="Sunday long run\nfelt amazing";caption.backdrop=ShareCard.Caption.Backdrop.BOX;caption.color=0xffff2d87;caption.y=0.35f;
+            for(ShareCard.Format f:ShareCard.Format.values())save("7-photo-"+f.name().toLowerCase(),ShareCard.render(run,analysis,f,ShareCard.Theme.PHOTO,photo,caption));
+            ShareCard.PhotoFrame frame=new ShareCard.PhotoFrame();frame.zoom=1.6f;frame.rotation=12;frame.dx=-0.1f;frame.dy=0.05f;
+            save("7-photo-framed",ShareCard.render(run,analysis,ShareCard.Format.POST,ShareCard.Theme.PHOTO,photo,frame,caption));
+            save("8-chosen-stats",ShareCard.render(run,analysis,ShareCard.Format.POST,ShareCard.Theme.NIGHT,null,null,null,java.util.Arrays.asList("PACE","AVG HR","CLIMB"),false));
             call(scenario,"show",String.class,"Settings");settle();
             for(String section:new String[]{"YOUR HEART","DURING A RUN","YOUR DATA","SENSOR & PHONE"})assertTrue("Missing section "+section,hasText(scenario,section));
             capture(scenario,"4-settings",5);
