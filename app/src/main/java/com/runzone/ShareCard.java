@@ -61,9 +61,9 @@ public final class ShareCard {
         ArrayList<Stat> stats=new ArrayList<>();
         long seconds=run.durationMs/1000;
         stats.add(new Stat("TIME",SeriesChart.clock(seconds),seconds>=3600?"h:mm:ss":"min:sec"));
-        stats.add(new Stat("PACE",run.meters>=20?RunAnalysis.pace(run.durationMs/run.meters):"—","/km"));
+        stats.add(new Stat("PACE",run.meters>=20?Units.pace(run.durationMs/run.meters):"—",Units.paceUnit()));
         if(run.averageBpm()>0)stats.add(new Stat("AVG HR",Integer.toString(run.averageBpm()),"bpm"));
-        if(a.hasAltitude&&Double.isFinite(a.gapSecondsPerKm))stats.add(new Stat("GRADE-ADJ.",RunAnalysis.pace(a.gapSecondsPerKm),"/km"));
+        if(a.hasAltitude&&Double.isFinite(a.gapSecondsPerKm))stats.add(new Stat("GRADE-ADJ.",Units.pace(a.gapSecondsPerKm),Units.paceUnit()));
         if(Double.isFinite(a.metresPerBeat))stats.add(new Stat("PER BEAT",String.format(Locale.getDefault(),"%.2f",a.metresPerBeat),"metres"));
         if(a.hasAltitude&&Double.isFinite(a.elevationGain)&&a.elevationGain>=5)stats.add(new Stat("CLIMB",String.format(Locale.getDefault(),"%.0f",a.elevationGain),"m"));
         long zone=a.secondsBelow+a.secondsIn+a.secondsAbove;
@@ -138,8 +138,8 @@ public final class ShareCard {
         // Distance hero.
         float y=m+40+(format==Format.SQUARE?110:150);
         p.setTypeface(black);p.setColor(theme.text);p.setTextSize(format==Format.SQUARE?170:210);
-        String km=String.format(Locale.getDefault(),"%.2f",run.meters/1000);c.drawText(km,m-8,y+(format==Format.SQUARE?30:60),p);
-        float kmw=p.measureText(km);p.setTypeface(medium);p.setTextSize(56);p.setColor(theme.accent);c.drawText("km",m+kmw+12,y+(format==Format.SQUARE?30:60),p);
+        String km=Units.distance(run.meters);c.drawText(km,m-8,y+(format==Format.SQUARE?30:60),p);
+        float kmw=p.measureText(km);p.setTypeface(medium);p.setTextSize(56);p.setColor(theme.accent);c.drawText(Units.distanceUnit(),m+kmw+12,y+(format==Format.SQUARE?30:60),p);
         y+=format==Format.SQUARE?70:110;
 
         // Stats grid at the bottom, highlight above it.

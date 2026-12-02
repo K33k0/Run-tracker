@@ -35,6 +35,7 @@ public class RunService extends Service implements LocationListener {
             if(change<0)setPaused(true,true);else if(change>0)setPaused(false,false);
         }
         if(running&&now-draftSavedAt>=DRAFT_INTERVAL_MS){draftSavedAt=now;saveDraft();}
+        if(running&&now-notificationRefreshedAt>=NOTIFICATION_REFRESH_MS)refreshNotification();
         handler.postDelayed(this,1000);
     }};
     static final long DRAFT_INTERVAL_MS=30000;
@@ -113,8 +114,18 @@ public class RunService extends Service implements LocationListener {
     private void announceKm(long splitMs){
         if(!getSharedPreferences("settings",0).getBoolean("kmAlerts",true))return;
         RunHaptics.play(this,RunHaptics.KM);
-        if(speech!=null&&speechReady)speech.speak(KmSplits.announcement(kmSplits.completed(),splitMs),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"km");
+        if(speech!=null&&speechReady){
+            // Duck music and podcasts while the split is read out, so it can be heard.
+            AudioManager audio=getSystemService(AudioManager.class);
+            if(audio!=null)audio.requestAudioFocus(announcementFocus);
+            Bundle params=new Bundle();params.putInt(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_STREAM,AudioManager.STREAM_MUSIC);
+            if(speech.speak(KmSplits.announcement(Units.splitName(),kmSplits.completed(),splitMs),android.speech.tts.TextToSpeech.QUEUE_FLUSH,params,"km")!=android.speech.tts.TextToSpeech.SUCCESS)releaseAnnouncementFocus();
+        }
     }
+    private final AudioFocusRequest announcementFocus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener(change->{}).build();
+    private void releaseAnnouncementFocus(){AudioManager audio=getSystemService(AudioManager.class);if(audio!=null)audio.abandonAudioFocusRequest(announcementFocus);}
     private long goalFeedbackUntil;
     private final ZoneCoach coach=new ZoneCoach();
     private final ZoneBeep zoneBeep=new ZoneBeep();
@@ -153,20 +164,54 @@ public class RunService extends Service implements LocationListener {
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("run", "Active run", NotificationManager.IMPORTANCE_LOW));
         locations = getSystemService(LocationManager.class);
         try { tone = new ToneGenerator(AudioManager.STREAM_MUSIC,85); } catch (RuntimeException ignored) {}
-        speech=new android.speech.tts.TextToSpeech(this,status->{speechReady=status==android.speech.tts.TextToSpeech.SUCCESS&&speech!=null;if(speechReady)speech.setLanguage(Locale.getDefault());});
+        Units.load(this);
+        speech=new android.speech.tts.TextToSpeech(this,status->{speechReady=status==android.speech.tts.TextToSpeech.SUCCESS&&speech!=null;if(speechReady){speech.setLanguage(Locale.getDefault());
+            speech.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
+                @Override public void onStart(String id){}
+                @Override public void onDone(String id){releaseAnnouncementFocus();}
+                @Override public void onError(String id){releaseAnnouncementFocus();}
+                @Override public void onStop(String id,boolean interrupted){releaseAnnouncementFocus();}
+            });}});
         handler.post(paceCheck);
     }
     private PendingIntent control(String action,int code){return PendingIntent.getService(this,code,new Intent(this,RunService.class).setAction(action),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
-    private void promote(boolean bluetooth) {
+    /** A tap on the notification's Finish arms it; only a second tap before this time saves the run. */
+    private long finishArmedUntil;
+    static final long FINISH_CONFIRM_MS=5000;
+    static final long NOTIFICATION_REFRESH_MS=5000;
+    private long notificationRefreshedAt;
+    /** One-line live summary for the notification, e.g. "32:15 · 5.42 km · 5:57 /km · 148 bpm". */
+    String liveSummary(){
+        long s=elapsed()/1000;
+        String time=s>=3600?String.format(Locale.getDefault(),"%d:%02d:%02d",s/3600,(s/60)%60,s%60):String.format(Locale.getDefault(),"%d:%02d",s/60,s%60);
+        StringBuilder text=new StringBuilder(time).append(" · ").append(Units.distance(meters)).append(' ').append(Units.distanceUnit());
+        long pace=currentPace();if(pace>0)text.append(" · ").append(Units.pace(pace)).append(' ').append(Units.paceUnit());
+        int heart=freshBpm();if(RunRecord.validBpm(heart))text.append(" · ").append(heart).append(" bpm");
+        return text.toString();
+    }
+    private Notification buildNotification() {
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
+        boolean armed=running&&SystemClock.elapsedRealtime()<finishArmedUntil;
         Notification.Builder builder=new Notification.Builder(this,"run").setContentTitle(running&&paused?"RunZone • Paused":running?"RunZone • Run in progress":"RunZone • Live heart rate")
-            .setContentText(running?"Recording your route and coaching your heart rate":"Sensor connected • no run is being recorded")
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentIntent(open).setOngoing(true).setVisibility(Notification.VISIBILITY_PUBLIC);
+            .setContentText(armed?"Tap Finish again to save and end your run":running?liveSummary():"Sensor connected • no run is being recorded")
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC);
         if(running){
             builder.addAction(new Notification.Action.Builder(null,paused?"Resume":"Pause",control("TOGGLE_PAUSE",1)).build());
-            builder.addAction(new Notification.Action.Builder(null,"Finish & save",control("FINISH",2)).build());
+            builder.addAction(new Notification.Action.Builder(null,armed?"Tap again to finish":"Finish & save",control("FINISH",2)).build());
         }
-        notification=builder.build();
+        return builder.build();
+    }
+    /** Updates the visible notification in place, without re-promoting the service. */
+    private void refreshNotification() {
+        if(current!=this)return;
+        notificationRefreshedAt=SystemClock.elapsedRealtime();
+        notification=buildNotification();
+        NotificationManager manager=getSystemService(NotificationManager.class);
+        if(manager!=null)manager.notify(1,notification);
+    }
+    private void promote(boolean bluetooth) {
+        notificationRefreshedAt=SystemClock.elapsedRealtime();
+        notification=buildNotification();
         if(Build.VERSION.SDK_INT>=29) {
             int types=running?ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:0;
             if(bluetooth) types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
@@ -178,8 +223,15 @@ public class RunService extends Service implements LocationListener {
         if("TOGGLE_PAUSE".equals(intent.getAction())){if(running)togglePause();return START_NOT_STICKY;}
         if("FINISH".equals(intent.getAction())){
             if(running){
-                if(save()){finishRun();android.widget.Toast.makeText(this,"Run saved. Nice work.",android.widget.Toast.LENGTH_SHORT).show();}
-                else android.widget.Toast.makeText(this,"Couldn't save. Your run is still active.",android.widget.Toast.LENGTH_LONG).show();
+                long now=SystemClock.elapsedRealtime();
+                if(now>=finishArmedUntil){
+                    // First tap only arms Finish, so a stray touch in a pocket can't end the run.
+                    finishArmedUntil=now+FINISH_CONFIRM_MS;refreshNotification();
+                    handler.postDelayed(this::refreshNotification,FINISH_CONFIRM_MS+100);
+                }else{
+                    finishArmedUntil=0;
+                    saveAndFinish(saved->android.widget.Toast.makeText(this,saved?"Run saved. Nice work.":"Couldn't save. Your run is still active.",saved?android.widget.Toast.LENGTH_SHORT:android.widget.Toast.LENGTH_LONG).show());
+                }
             }
             return START_NOT_STICKY;
         }
@@ -189,7 +241,7 @@ public class RunService extends Service implements LocationListener {
             runWakeLock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"RunZone:recording");
             runWakeLock.setReferenceCounted(false);
             runWakeLock.acquire(120000);wakeRenewedAt=started;
-            startedAt=System.currentTimeMillis();trackIndex=0;draftSavedAt=started;rollingPace.reset();kmSplits.reset();beepLoop=false;handler.removeCallbacks(beepCheck);
+            startedAt=System.currentTimeMillis();trackIndex=0;draftSavedAt=started;rollingPace.reset();kmSplits.reset(Units.unitMeters());beepLoop=false;handler.removeCallbacks(beepCheck);
             autoPaused=false;autoPause.reset();recentSpeed=Double.NaN;speedAnchor=null;segmentStarted=started;
             zoneLow=getSharedPreferences("settings",0).getInt("low",120);zoneHigh=getSharedPreferences("settings",0).getInt("high",150);
             coach.reset(); distanceTracker.reset(); route.clear(); points=new JSONArray();heartSamples=new JSONArray();timerOffsets=new JSONArray();
@@ -401,18 +453,41 @@ public class RunService extends Service implements LocationListener {
             }catch(Exception e){android.util.Log.w("RunZone","Could not save recovery heart rate",e);}
         });
     }
-    public boolean save() {
-        try {
-            java.io.File dir=new java.io.File(getFilesDir(),"runs"); if(!dir.exists() && !dir.mkdirs()) return false;
-            java.io.File file=new java.io.File(dir,System.currentTimeMillis()+".json");
-            writeAtomically(file,snapshot().toString());
-            deleteDraft();
-            CloudSync.enqueueNew(this,file);AutoBackup.changed(this);
-            flushRecovery();
-            recoveryFile=file;recoveryUntil=SystemClock.elapsedRealtime()+RECOVERY_MS;
-            handler.postDelayed(recoveryDone,RECOVERY_MS+1000);
-            return true;
-        } catch(Exception e) { android.util.Log.e("RunZone","Could not save run",e); return false; }
+    private boolean saving;
+    /**
+     * Saves the run without blocking the main thread: the snapshot is taken here, written on the
+     * background writer, and {@code done} runs on the main thread with the result. On success the
+     * run is finished; on failure it stays active.
+     */
+    public void saveAndFinish(java.util.function.Consumer<Boolean> done) {
+        if(!running||saving)return;
+        final String json;
+        try{json=snapshot().toString();}catch(JSONException e){android.util.Log.e("RunZone","Could not save run",e);done.accept(false);return;}
+        saving=true;
+        final java.io.File dir=new java.io.File(getFilesDir(),"runs");
+        final java.io.File file=new java.io.File(dir,System.currentTimeMillis()+".json");
+        final java.io.File draft=draftFile(this);
+        draftWriter.execute(()->{
+            boolean ok;
+            try{
+                if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("no runs folder");
+                writeAtomically(file,json);
+                if(draft.exists()&&!draft.delete())android.util.Log.w("RunZone","Could not delete run draft");
+                ok=true;
+            }catch(Exception e){android.util.Log.e("RunZone","Could not save run",e);ok=false;}
+            final boolean saved=ok;
+            handler.post(()->{
+                saving=false;
+                if(saved){
+                    CloudSync.enqueueNew(this,file);AutoBackup.changed(this);
+                    flushRecovery();
+                    recoveryFile=file;recoveryUntil=SystemClock.elapsedRealtime()+RECOVERY_MS;
+                    handler.postDelayed(recoveryDone,RECOVERY_MS+1000);
+                    if(running)finishRun();
+                }
+                done.accept(saved);
+            });
+        });
     }
     @Override public void onDestroy() {
         RunHaptics.cancel(this);

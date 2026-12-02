@@ -1,5 +1,15 @@
 # RunZone changelog
 
+## v1.8.0
+
+- Miles: choose kilometres or miles in Settings → During a run. Distances, paces, splits, spoken split announcements, distance targets, auto-pause pace and share cards all follow your choice. Recordings are still stored the same way, so you can switch back and forth.
+- Live stats in the run notification: time, distance, current pace and heart rate, updated every few seconds, so you can check them from the lock screen.
+- Finishing from the notification now needs a second tap within 5 seconds, so a stray touch in a pocket can't end your run.
+- Music and podcasts duck while splits are announced, so you can hear them.
+- If GPS hasn't found you yet when you tap Start, RunZone waits for it and starts the run as soon as it's ready, or you can start anyway.
+- The run list opens instantly, even with a long history, and saving a run no longer freezes the screen.
+- TalkBack: map zoom and Fit buttons are labelled, each stat is read as one item, a missing heart rate is announced, and buttons are announced as buttons.
+
 ## v1.7.0
 
 - Automatic backups: pick a folder once in Settings → Your data, and RunZone saves a backup there after new runs and HRV checks. One file per day, the last 7 days kept, and they stay put even if the app is uninstalled. "Back up now" is there too.
